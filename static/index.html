@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxa</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #0f1115; color: #e6e8eb;
+  }
+  header { display: flex; align-items: center; gap: 24px; padding: 16px 24px; border-bottom: 1px solid #23262d; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  .tabs button {
+    background: none; border: 1px solid #2c3038; color: #9aa0a8; padding: 8px 16px;
+    border-radius: 999px; cursor: pointer; margin-right: 6px; font-size: 14px;
+  }
+  .tabs button.active { background: #4f7cff; border-color: #4f7cff; color: #fff; }
+  .layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; padding: 24px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: #171a20; border: 1px solid #23262d; border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #9aa0a8; }
+  .center { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #mic {
+    width: 150px; height: 150px; border-radius: 50%; border: none; cursor: pointer;
+    background: #4f7cff; color: #fff; font-size: 16px; font-weight: 600;
+    box-shadow: 0 0 0 0 rgba(79,124,255,.5); user-select: none; touch-action: none;
+  }
+  #mic.recording { background: #ff4f5e; animation: pulse 1.2s infinite; }
+  #mic:disabled { background: #3a3f4a; cursor: not-allowed; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 24px rgba(255,79,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,79,94,0); } }
+  #status { color: #9aa0a8; font-size: 14px; min-height: 20px; }
+  #error { display: none; background: #3a1519; border: 1px solid #ff4f5e; color: #ffb3b9; padding: 10px 14px; border-radius: 8px; width: 100%; }
+  .row { display: flex; gap: 8px; width: 100%; }
+  input[type=text] { flex: 1; background: #0f1115; border: 1px solid #2c3038; color: #e6e8eb; padding: 10px 12px; border-radius: 8px; font-size: 15px; }
+  .btn { background: #2c3038; border: none; color: #e6e8eb; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .btn:hover { background: #3a3f4a; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.red { background: #ff4f5e; }
+  #log { width: 100%; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .msg { padding: 10px 14px; border-radius: 10px; max-width: 85%; line-height: 1.4; white-space: pre-wrap; }
+  .msg.user { background: #24324f; align-self: flex-end; }
+  .msg.bot { background: #22252c; align-self: flex-start; }
+  .msg.sub { background: none; border-left: 3px solid #4f7cff; border-radius: 0; max-width: 100%; }
+  .msg .orig { color: #7d838c; font-size: 13px; }
+  .msg .en { font-size: 20px; }
+  .msg details { margin-top: 6px; color: #9aa0a8; font-size: 13px; }
+  .hidden { display: none !important; }
+  .side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .side li { background: #0f1115; border: 1px solid #23262d; border-radius: 8px; padding: 8px 10px; }
+  .side .muted { color: #6b717a; font-size: 13px; }
+  .badge { display: inline-block; background: #5a4410; color: #ffd27a; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase; }
+  .side .card + .card { margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>VOXA</h1>
+  <div class="tabs">
+    <button data-mode="assistant" class="active">Assistant</button>
+    <button data-mode="translate">Translate</button>
+    <button data-mode="meeting">Meeting</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="card center">
+    <div id="hint" class="muted"></div>
+    <div id="meetingControls" class="row hidden" style="justify-content:center">
+      <button id="startMeeting" class="btn">Start meeting</button>
+      <button id="endMeeting" class="btn red" disabled>End meeting</button>
+    </div>
+    <button id="mic">Hold to talk</button>
+    <div id="status"></div>
+    <div id="error"></div>
+    <form id="textForm" class="row">
+      <input id="textInput" type="text" placeholder="…or type here" autocomplete="off">
+      <button class="btn" type="submit">Send</button>
+    </form>
+    <div id="log"></div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Reminders</h2>
+      <ul id="reminders"><li class="muted">None yet. Try "remind me to drink water in 1 minute".</li></ul>
+    </div>
+    <div class="card">
+      <h2>Messages <span class="badge">simulated</span></h2>
+      <p class="muted" style="margin-top:0">Mock WhatsApp/Slack. Nothing is actually sent.</p>
+      <ul id="sent"><li class="muted">None yet.</li></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Setup
+// ---------------------------------------------------------------------------
+// One session per browser tab; the server keys history/reminders/meeting on it.
+const SESSION_ID = sessionStorage.voxaSession || (sessionStorage.voxaSession = crypto.randomUUID());
+const TRANSLATE_CHUNK_SEC = 4.5;
+const MEETING_CHUNK_SEC = 10;
+
+const $ = (id) => document.getElementById(id);
+const mic = $('mic'), log = $('log');
+let mode = 'assistant';
+
+const HINTS = {
+  assistant: 'Hold the button, speak, release. Voxa answers out loud.',
+  translate: 'Hold the button and speak Hindi or Punjabi. English subtitles appear every ~5 seconds.',
+  meeting: 'Start a meeting to record & index it. After ending, hold the button (or type) to ask questions about it.',
+};
+
+// ---------------------------------------------------------------------------
+// Small UI helpers
+// ---------------------------------------------------------------------------
+function setStatus(text) { $('status').textContent = text; }
+
+function showError(message) {
+  const el = $('error');
+  el.textContent = '⚠ ' + message;
+  el.style.display = 'block';
+}
+function clearError() { $('error').style.display = 'none'; }
+
+function addMsg(cls, html) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.innerHTML = html;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------------------------------------------------------------------------
+// Backend calls. Every failure becomes an Error with a readable message.
+// ---------------------------------------------------------------------------
+async function api(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(path, options);
+  } catch (e) {
+    throw new Error('Cannot reach the Voxa server. Is it running?');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data);
+    throw new Error(detail || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+const postJSON = (path, body) => api(path, {
+  method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+});
+
+function audioForm(blob, extra = {}) {
+  const form = new FormData();
+  form.append('audio', blob, 'audio.' + fileExt());
+  for (const [k, v] of Object.entries(extra)) form.append(k, v);
+  return form;
+}
+
+async function transcribe(blob) {
+  const data = await api('/transcribe', {method: 'POST', body: audioForm(blob)});
+  return data.text;
+}
+
+// ---------------------------------------------------------------------------
+// Recording
+// ---------------------------------------------------------------------------
+let stream = null;
+const MIME = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+  .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+
+// Whisper uses the file extension to detect the format.
+function fileExt() {
+  if (MIME.includes('mp4')) return 'mp4';
+  if (MIME.includes('ogg')) return 'ogg';
+  return 'webm';
+}
+
+async function getStream() {
+  if (stream) return stream;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error('Microphone not available. Open Voxa on localhost or HTTPS.');
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+  } catch (e) {
+    throw new Error('Microphone permission denied or unavailable: ' + e.message);
+  }
+  return stream;
+}
+
+// Starts a recorder; returns {stop} where stop() resolves with the full Blob.
+async function startRecording() {
+  const recorder = new MediaRecorder(await getStream(), MIME ? {mimeType: MIME} : {});
+  const parts = [];
+  recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  const finished = new Promise(r => recorder.onstop = () => r(new Blob(parts, {type: recorder.mimeType})));
+  recorder.start();
+  return { stop: () => { if (recorder.state !== 'inactive') recorder.stop(); return finished; } };
+}
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// Records back-to-back chunks while isRunning() is true.
+// We stop and restart the recorder for every chunk (rather than using a
+// timeslice) because only the first timeslice blob has the file header, so
+// later slices would not be playable on their own by Whisper.
+// Chunks are processed one at a time in order via a promise queue, while
+// recording of the next chunk continues in parallel.
+async function chunkLoop(isRunning, seconds, onChunk) {
+  let queue = Promise.resolve();
+  while (isRunning()) {
+    const rec = await startRecording();
+    const started = Date.now();
+    while (isRunning() && Date.now() - started < seconds * 1000) await sleep(100);
+    const blob = await rec.stop();
+    queue = queue.then(() => onChunk(blob)).catch(e => showError(e.message));
+  }
+  await queue;
+}
+
+// ---------------------------------------------------------------------------
+// Text-to-speech (prefer pa-IN for Gurmukhi text, else hi-IN when available)
+// ---------------------------------------------------------------------------
+let voices = [];
+function loadVoices() { voices = speechSynthesis.getVoices(); }
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+function findVoice(prefix) {
+  return voices.find(v => v.lang.replace('_', '-').toLowerCase().startsWith(prefix));
+}
+
+function speak(text) {
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  const isGurmukhi = /[਀-੿]/.test(text);
+  const voice = (isGurmukhi && findVoice('pa')) || findVoice('hi-in');
+  if (voice) { utter.voice = voice; utter.lang = voice.lang; }
+  speechSynthesis.speak(utter);
+}
+
+// ---------------------------------------------------------------------------
+// Mode: Assistant
+// ---------------------------------------------------------------------------
+async function askAssistant(text) {
+  addMsg('user', esc(text));
+  setStatus('Thinking…');
+  const data = await postJSON('/chat', {session_id: SESSION_ID, message: text});
+  addMsg('bot', esc(data.reply));
+  speak(data.reply);
+  refreshState(); // a tool may have added a reminder or a message
+}
+
+// ---------------------------------------------------------------------------
+// Mode: Translate
+// ---------------------------------------------------------------------------
+async function translateText(original) {
+  if (!original) return;
+  const data = await postJSON('/translate', {text: original});
+  addMsg('sub', `<div class="orig">${esc(original)}</div><div class="en">${esc(data.english)}</div>`);
+}
+
+async function translateChunk(blob) {
+  const original = await transcribe(blob);
+  await translateText(original);
+}
+
+// ---------------------------------------------------------------------------
+// Mode: Meeting
+// ---------------------------------------------------------------------------
+let meetingRunning = false;
+
+$('startMeeting').onclick = async () => {
+  clearError();
+  try {
+    await postJSON('/meeting/start', {session_id: SESSION_ID});
+    await getStream();
+  } catch (e) { return showError(e.message); }
+  meetingRunning = true;
+  $('startMeeting').disabled = true;
+  $('endMeeting').disabled = false;
+  mic.disabled = true;
+  log.innerHTML = '';
+  setStatus('● Recording meeting…');
+  await chunkLoop(() => meetingRunning, MEETING_CHUNK_SEC, sendMeetingChunk);
+  // Loop exits after the last chunk has been processed.
+  try {
+    const data = await postJSON('/meeting/end', {session_id: SESSION_ID});
+    setStatus(`Meeting ended. ${data.count} chunks indexed. Ask a question.`);
+  } catch (e) { showError(e.message); }
+  $('startMeeting').disabled = false;
+  mic.disabled = false;
+};
+
+$('endMeeting').onclick = () => {
+  meetingRunning = false;
+  $('endMeeting').disabled = true;
+  setStatus('Finishing last chunk…');
+};
+
+async function sendMeetingChunk(blob) {
+  const data = await api('/meeting/chunk', {method: 'POST', body: audioForm(blob, {session_id: SESSION_ID})});
+  if (data.text) addMsg('sub', `<div class="orig">Chunk ${data.count}</div>${esc(data.text)}`);
+}
+
+async function askMeeting(question) {
+  addMsg('user', esc(question));
+  setStatus('Searching the meeting…');
+  const data = await postJSON('/meeting/ask', {session_id: SESSION_ID, message: question});
+  const sources = data.sources.map(s => `<p>“${esc(s)}”</p>`).join('');
+  addMsg('bot', `${esc(data.answer)}<details><summary>Sources (top ${data.sources.length} chunks)</summary>${sources}</details>`);
+  speak(data.answer);
+}
+
+// ---------------------------------------------------------------------------
+// Mic button: push-to-talk. Behaviour depends on the current mode.
+// ---------------------------------------------------------------------------
+let holding = false;
+let assistantRec = null;
+
+mic.addEventListener('pointerdown', async (e) => {
+  e.preventDefault();
+  if (mic.disabled || holding) return;
+  mic.setPointerCapture(e.pointerId); // keep getting pointerup even if finger slides off
+  holding = true;
+  clearError();
+  window.speechSynthesis?.cancel();
+  mic.classList.add('recording');
+  try {
+    if (mode === 'translate') {
+      setStatus('Listening… (subtitles every ~5s)');
+      await chunkLoop(() => holding, TRANSLATE_CHUNK_SEC, translateChunk);
+      setStatus('');
+    } else {
+      setStatus('Listening…');
+      const rec = await startRecording();
+      if (holding) assistantRec = rec;
+      else rec.stop(); // released before the mic was ready: discard
+    }
+  } catch (err) {
+    holding = false;
+    mic.classList.remove('recording');
+    showError(err.message);
+    setStatus('');
+  }
+});
+
+async function releaseMic() {
+  if (!holding) return;
+  holding = false;
+  mic.classList.remove('recording');
+  if (mode === 'translate' || !assistantRec) return; // chunkLoop sees holding=false and stops
+  const rec = assistantRec;
+  assistantRec = null;
+  try {
+    setStatus('Transcribing…');
+    const text = await transcribe(await rec.stop());
+    if (!text) { setStatus('Didn\'t catch that. Try again.'); return; }
+    if (mode === 'meeting') await askMeeting(text);
+    else await askAssistant(text);
+    setStatus('');
+  } catch (err) {
+    showError(err.message);
+    setStatus('');
+  }
+}
+mic.addEventListener('pointerup', releaseMic);
+mic.addEventListener('pointercancel', releaseMic);
+
+// Typed input goes to whatever the current mode does with speech.
+$('textForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('textInput').value.trim();
+  if (!text) return;
+  $('textInput').value = '';
+  clearError();
+  try {
+    if (mode === 'translate') await translateText(text);
+    else if (mode === 'meeting') await askMeeting(text);
+    else await askAssistant(text);
+    setStatus('');
+  } catch (err) {
+    showError(err.message);
+    setStatus('');
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Tabs
+// ---------------------------------------------------------------------------
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.onclick = () => {
+    if (holding || meetingRunning) return; // don't switch mid-recording
+    mode = btn.dataset.mode;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn));
+    $('meetingControls').classList.toggle('hidden', mode !== 'meeting');
+    $('hint').textContent = HINTS[mode];
+    log.innerHTML = '';
+    clearError();
+    setStatus('');
+  };
+});
+$('hint').textContent = HINTS[mode];
+
+// ---------------------------------------------------------------------------
+// Side panels: poll reminders + simulated messages, alert when a reminder is due
+// ---------------------------------------------------------------------------
+const alerted = new Set();
+
+function renderState(data) {
+  $('reminders').innerHTML = data.reminders.length
+    ? data.reminders.map(r => {
+        const left = r.due_in > 0 ? `in ${Math.ceil(r.due_in / 60)} min` : 'DUE';
+        return `<li>${esc(r.text)}<div class="muted">${left}</div></li>`;
+      }).join('')
+    : '<li class="muted">None yet.</li>';
+  $('sent').innerHTML = data.sent.length
+    ? data.sent.slice().reverse().map(m =>
+        `<li><b>${esc(m.app)}</b> → ${esc(m.to)}<div>${esc(m.text)}</div><div class="muted">simulated · not really sent</div></li>`
+      ).join('')
+    : '<li class="muted">None yet.</li>';
+}
+
+function fireDueReminders(reminders) {
+  for (const r of reminders) {
+    if (r.due_in <= 0 && !alerted.has(r.id)) {
+      alerted.add(r.id);
+      speak('Reminder: ' + r.text);
+      setTimeout(() => alert('⏰ Reminder: ' + r.text), 50);
+    }
+  }
+}
+
+async function refreshState() {
+  try {
+    const data = await api('/state?session_id=' + encodeURIComponent(SESSION_ID));
+    renderState(data);
+    fireDueReminders(data.reminders);
+  } catch (e) { /* polling errors are silent; real actions show errors */ }
+}
+refreshState();
+setInterval(refreshState, 5000);
+</script>
+</body>
+</html>
