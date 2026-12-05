@@ -160,15 +160,20 @@ const postJSON = (path, body) => api(path, {
   method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
 });
 
-function audioForm(blob, extra = {}) {
+// Builds the upload form. Returns null if the clip is too short to bother sending.
+async function audioForm(blob, extra = {}) {
+  const wav = await toWav(blob);
+  if (!wav) return null;
   const form = new FormData();
-  form.append('audio', blob, 'audio.' + fileExt());
+  form.append('audio', wav, 'audio.wav');
   for (const [k, v] of Object.entries(extra)) form.append(k, v);
   return form;
 }
 
 async function transcribe(blob) {
-  const data = await api('/transcribe', {method: 'POST', body: audioForm(blob)});
+  const form = await audioForm(blob);
+  if (!form) return '';
+  const data = await api('/transcribe', {method: 'POST', body: form});
   return data.text;
 }
 
@@ -179,11 +184,39 @@ let stream = null;
 const MIME = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
   .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
 
-// Whisper uses the file extension to detect the format.
-function fileExt() {
-  if (MIME.includes('mp4')) return 'mp4';
-  if (MIME.includes('ogg')) return 'ogg';
-  return 'webm';
+// Converts a recording (WebM in Chrome, MP4 in Safari) into a 16 kHz mono WAV.
+// Gemini always accepts WAV, and 16 kHz mono is plenty for speech while keeping
+// uploads small (~32 KB per second).
+async function toWav(blob) {
+  if (blob.size < 1000) return null; // button tapped, not held
+  const ctx = new AudioContext();
+  let audio;
+  try {
+    audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+  } catch (e) {
+    throw new Error('Could not read the recording. Try holding the button a bit longer.');
+  } finally {
+    ctx.close();
+  }
+  // Re-render through a 1-channel, 16 kHz offline context: this downmixes and resamples.
+  const rate = 16000;
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
+  const source = offline.createBufferSource();
+  source.buffer = audio;
+  source.connect(offline.destination);
+  source.start();
+  const samples = (await offline.startRendering()).getChannelData(0);
+
+  // WAV file = 44-byte header + 16-bit little-endian PCM samples.
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const writeStr = (offset, str) => [...str].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  writeStr(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); writeStr(8, 'WAVE');
+  writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  writeStr(36, 'data'); view.setUint32(40, samples.length * 2, true);
+  samples.forEach((x, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 0x7fff, true));
+  return new Blob([view], {type: 'audio/wav'});
 }
 
 async function getStream() {
@@ -214,7 +247,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // Records back-to-back chunks while isRunning() is true.
 // We stop and restart the recorder for every chunk (rather than using a
 // timeslice) because only the first timeslice blob has the file header, so
-// later slices would not be playable on their own by Whisper.
+// later slices would not be readable on their own.
 // Chunks are processed one at a time in order via a promise queue, while
 // recording of the next chunk continues in parallel.
 async function chunkLoop(isRunning, seconds, onChunk) {
@@ -310,7 +343,9 @@ $('endMeeting').onclick = () => {
 };
 
 async function sendMeetingChunk(blob) {
-  const data = await api('/meeting/chunk', {method: 'POST', body: audioForm(blob, {session_id: SESSION_ID})});
+  const form = await audioForm(blob, {session_id: SESSION_ID});
+  if (!form) return;
+  const data = await api('/meeting/chunk', {method: 'POST', body: form});
   if (data.text) addMsg('sub', `<div class="orig">Chunk ${data.count}</div>${esc(data.text)}`);
 }
 

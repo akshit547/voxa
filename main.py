@@ -1,9 +1,12 @@
 """Voxa - a voice assistant web demo (FastAPI backend).
 
+All AI work (speech-to-text, chat with tools, translation, embeddings) uses the
+Google Gemini API, which has a free tier. One key: GEMINI_API_KEY.
+
 Endpoints:
-  POST /transcribe      audio -> text (Whisper)
-  POST /chat            text -> assistant reply (Claude + tools)
-  POST /translate       Hindi/Punjabi text -> English (Claude)
+  POST /transcribe      audio -> text (Gemini)
+  POST /chat            text -> assistant reply (Gemini + tools)
+  POST /translate       Hindi/Punjabi text -> English (Gemini)
   GET  /state           reminders + simulated sent messages for a session
   POST /meeting/start   reset and begin a meeting
   POST /meeting/chunk   audio chunk -> transcribe -> embed -> store
@@ -18,17 +21,18 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import numpy as np
-from anthropic import Anthropic
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from openai import OpenAI
+from google import genai
+from google.genai import types
 from pydantic import BaseModel
 
 load_dotenv()
 
-ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
 MAX_TOOL_ROUNDS = 5  # safety cap on the tool-calling loop
 TOP_K = 3
@@ -38,29 +42,22 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 # ---------------------------------------------------------------------------
-# API clients (created lazily so the server still starts without keys)
+# API client (created lazily so the server still starts without a key)
 # ---------------------------------------------------------------------------
 
-_openai = None
-_claude = None
+_gemini = None
 
 
-def openai_client() -> OpenAI:
-    global _openai
-    if not os.getenv("OPENAI_API_KEY"):
-        raise HTTPException(500, "OPENAI_API_KEY is not set. Add it to your .env file.")
-    if _openai is None:
-        _openai = OpenAI()
-    return _openai
-
-
-def claude_client() -> Anthropic:
-    global _claude
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        raise HTTPException(500, "ANTHROPIC_API_KEY is not set. Add it to your .env file.")
-    if _claude is None:
-        _claude = Anthropic()
-    return _claude
+def gemini_client() -> genai.Client:
+    global _gemini
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
+        raise HTTPException(
+            500, "GEMINI_API_KEY is not set. Add it to .env locally, or to Environment settings on Render."
+        )
+    if _gemini is None:
+        _gemini = genai.Client(api_key=key)
+    return _gemini
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +71,7 @@ def get_session(session_id: str) -> dict:
     """Return the session dict, creating an empty one on first use."""
     if session_id not in SESSIONS:
         SESSIONS[session_id] = {
-            "history": [],    # Claude messages (user/assistant/tool turns)
+            "history": [],    # Gemini Content objects (user/model/tool turns)
             "reminders": [],  # {id, text, due_at}
             "sent": [],       # simulated messages from send_message
             "meeting": {"active": False, "chunks": [], "vectors": None},
@@ -86,14 +83,29 @@ def get_session(session_id: str) -> dict:
 # Thin wrappers around external APIs (each turns failures into clear errors)
 # ---------------------------------------------------------------------------
 
-def whisper_transcribe(audio: bytes, filename: str) -> str:
-    """Send raw audio bytes to Whisper and return the transcript."""
-    client = openai_client()
+TRANSCRIBE_PROMPT = (
+    "Transcribe this audio exactly as spoken, in its original language and script "
+    "(Hindi in Devanagari, Punjabi in Gurmukhi, English in Latin). Output only the "
+    "transcript. If there is no speech, output nothing."
+)
+
+
+def transcribe_audio(audio: bytes) -> str:
+    """Send WAV audio to Gemini and return the transcript.
+
+    The browser converts every recording to WAV first, because WAV is a format
+    Gemini always accepts (Chrome's native WebM is not guaranteed to be).
+    """
     try:
-        result = client.audio.transcriptions.create(model="whisper-1", file=(filename, audio))
-        return result.text.strip()
+        response = gemini_client().models.generate_content(
+            model=GEMINI_MODEL,
+            contents=[types.Part.from_bytes(data=audio, mime_type="audio/wav"), TRANSCRIBE_PROMPT],
+        )
+        return (response.text or "").strip()
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(502, f"Speech-to-text (Whisper) failed: {e}")
+        raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}")
 
 
 def embed(texts: list[str]) -> np.ndarray:
@@ -101,43 +113,51 @@ def embed(texts: list[str]) -> np.ndarray:
 
     Normalising up front means cosine similarity is just a dot product later.
     """
-    client = openai_client()
     try:
-        result = client.embeddings.create(model="text-embedding-3-small", input=texts)
+        result = gemini_client().models.embed_content(model=EMBED_MODEL, contents=texts)
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(502, f"Embedding request failed: {e}")
-    vectors = np.array([d.embedding for d in result.data], dtype=np.float32)
+        raise HTTPException(502, f"Embedding request (Gemini) failed: {e}")
+    vectors = np.array([e.values for e in result.embeddings], dtype=np.float32)
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
-def claude_call(**kwargs):
-    """Call Claude's Messages API with the configured model."""
-    client = claude_client()
+def gemini_call(contents, system: str, tools=None):
+    """Call Gemini with a system prompt and optional tools."""
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        tools=tools,
+        # We run the tool loop ourselves (see run_assistant), so turn off the SDK's automatic one.
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
     try:
-        return client.messages.create(model=ANTHROPIC_MODEL, max_tokens=1024, **kwargs)
+        return gemini_client().models.generate_content(model=GEMINI_MODEL, contents=contents, config=config)
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(502, f"LLM (Anthropic) request failed: {e}")
+        raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
 
 
 def text_of(response) -> str:
-    """Join all text blocks of a Claude response."""
-    return "".join(b.text for b in response.content if b.type == "text").strip()
+    """Text of a Gemini response ('' if it only contained tool calls)."""
+    return (response.text or "").strip()
 
 
 # ---------------------------------------------------------------------------
 # Tools the assistant can call
 # ---------------------------------------------------------------------------
 
-TOOLS = [
+# Gemini function declarations (JSON-schema style "parameters").
+FUNCTION_DECLARATIONS = [
     {
         "name": "get_time",
         "description": "Get the current local date and time.",
-        "input_schema": {"type": "object", "properties": {}},
     },
     {
         "name": "set_reminder",
         "description": "Set a reminder that alerts the user after a number of minutes.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "text": {"type": "string", "description": "What to remind the user about."},
@@ -149,7 +169,7 @@ TOOLS = [
     {
         "name": "send_message",
         "description": "Send a message to a contact on WhatsApp or Slack.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "app": {"type": "string", "enum": ["whatsapp", "slack"]},
@@ -160,6 +180,7 @@ TOOLS = [
         },
     },
 ]
+TOOLS = [types.Tool(function_declarations=FUNCTION_DECLARATIONS)]
 
 
 def tool_get_time(session: dict) -> str:
@@ -189,18 +210,18 @@ TOOL_FUNCS = {
 
 
 def run_tool(session: dict, name: str, args: dict) -> str:
-    """Execute one tool call; errors go back to Claude as text, not exceptions."""
+    """Execute one tool call; errors go back to Gemini as text, not exceptions."""
     func = TOOL_FUNCS.get(name)
     if func is None:
         return f"Error: unknown tool {name}"
     try:
-        return func(session, **args)
+        return func(session, **(args or {}))
     except Exception as e:
         return f"Error running {name}: {e}"
 
 
 # ---------------------------------------------------------------------------
-# Assistant mode: Claude + tool loop
+# Assistant mode: Gemini + tool loop
 # ---------------------------------------------------------------------------
 
 ASSISTANT_SYSTEM = (
@@ -212,27 +233,33 @@ ASSISTANT_SYSTEM = (
 
 
 def run_assistant(session: dict, user_text: str) -> str:
-    """Send the user turn to Claude and keep executing tools until it gives a final answer."""
+    """Send the user turn to Gemini and keep executing tools until it gives a final answer."""
     history = session["history"]
     start_len = len(history)  # so we can roll back if something fails mid-loop
-    history.append({"role": "user", "content": user_text})
+    history.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
     try:
         for _ in range(MAX_TOOL_ROUNDS):
-            response = claude_call(system=ASSISTANT_SYSTEM, tools=TOOLS, messages=history)
-            history.append({"role": "assistant", "content": response.content})
-            if response.stop_reason != "tool_use":
+            response = gemini_call(history, ASSISTANT_SYSTEM, TOOLS)
+            calls = response.function_calls
+            if not response.candidates or not response.candidates[0].content:
+                raise HTTPException(502, "Gemini returned an empty response (possibly blocked). Try rephrasing.")
+            # Store the model turn exactly as returned (it may carry hidden
+            # "thought signatures" Gemini needs to see again on the next call).
+            history.append(response.candidates[0].content)
+            if not calls:
                 return text_of(response) or "(no reply)"
-            # Claude asked for one or more tools: run them all and send results back
-            # in a single user turn, each matched to its tool_use id.
+            # Gemini asked for one or more tools: run them all and send every
+            # result back in a single turn, matched by name (and id when given).
             results = [
-                {"type": "tool_result", "tool_use_id": b.id, "content": run_tool(session, b.name, b.input)}
-                for b in response.content
-                if b.type == "tool_use"
+                types.Part.from_function_response(
+                    name=c.name, id=c.id, response={"result": run_tool(session, c.name, c.args)}
+                )
+                for c in calls
             ]
-            history.append({"role": "user", "content": results})
+            history.append(types.Content(role="user", parts=results))
         return "Sorry, I got stuck using my tools. Please try again."
     except Exception:
-        # A half-finished turn would make the next Claude request invalid.
+        # A half-finished turn would make the next request invalid.
         del history[start_len:]
         raise
 
@@ -266,9 +293,9 @@ def index():
 @app.post("/transcribe")
 def transcribe(audio: UploadFile = File(...)):
     data = audio.file.read()
-    if len(data) < 1000:  # too short for Whisper to do anything useful
+    if len(data) < 1000:  # too short to contain speech
         return {"text": ""}
-    return {"text": whisper_transcribe(data, audio.filename or "audio.webm")}
+    return {"text": transcribe_audio(data)}
 
 
 @app.post("/chat")
@@ -289,7 +316,7 @@ TRANSLATE_SYSTEM = (
 def translate(body: TranslateIn):
     if not body.text.strip():
         return {"english": ""}
-    response = claude_call(system=TRANSLATE_SYSTEM, messages=[{"role": "user", "content": body.text}])
+    response = gemini_call(body.text, TRANSLATE_SYSTEM)
     return {"english": text_of(response)}
 
 
@@ -325,7 +352,7 @@ def meeting_chunk(session_id: str = Form(...), audio: UploadFile = File(...)):
     data = audio.file.read()
     if len(data) < 1000:
         return {"text": "", "count": len(meeting["chunks"])}
-    text = whisper_transcribe(data, audio.filename or "audio.webm")
+    text = transcribe_audio(data)
     if text:
         vector = embed([text])
         meeting["chunks"].append(text)
@@ -364,5 +391,5 @@ def meeting_ask(body: ChatIn):
     excerpts = retrieve(meeting, body.message)
     context = "\n\n".join(f"[Excerpt {i + 1}]\n{c}" for i, c in enumerate(excerpts))
     prompt = f"Meeting excerpts:\n{context}\n\nQuestion: {body.message}"
-    response = claude_call(system=MEETING_SYSTEM, messages=[{"role": "user", "content": prompt}])
+    response = gemini_call(prompt, MEETING_SYSTEM)
     return {"answer": text_of(response), "sources": excerpts}
