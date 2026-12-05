@@ -31,7 +31,7 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
 MAX_TOOL_ROUNDS = 5  # safety cap on the tool-calling loop

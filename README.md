@@ -51,7 +51,7 @@ The free tier is rate-limited (fine for a demo) and Google may use free-tier pro
 | Name | Required | Default |
 |---|---|---|
 | `GEMINI_API_KEY` | yes | |
-| `GEMINI_MODEL` | no | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | no | `gemini-3.5-flash-lite` |
 | `EMBED_MODEL` | no | `gemini-embedding-001` |
 | `TIMEZONE` | no | `Asia/Kolkata` (used by `get_time`) |
 
