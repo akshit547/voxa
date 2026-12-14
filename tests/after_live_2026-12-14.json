@@ -1,23 +1,23 @@
 [
  {
   "name": "english_clean",
-  "call_id": "91a625896ac44d50892b13bd41342076",
+  "call_id": "491aaaf2be264e92b76a4c437126c53d",
   "turns": [
    {
     "caller": "Hi, my name is Rahul Sharma",
     "reply": "What is your phone number? Please say it digit by digit.",
-    "first_sentence_ms": 3673,
-    "total_ms": 3674,
+    "first_sentence_ms": 563,
+    "total_ms": 565,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 3593,
-     "llm_done_ms": 3599,
-     "server_ms": 3600
+     "llm_first_token_ms": 490,
+     "llm_done_ms": 495,
+     "server_ms": 497
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 1,
      "reply": "What is your phone number? Please say it digit by digit.",
      "done": false,
@@ -34,27 +34,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 3593,
-      "llm_done_ms": 3599,
-      "server_ms": 3600
+      "llm_first_token_ms": 490,
+      "llm_done_ms": 495,
+      "server_ms": 497
      }
     }
    },
    {
     "caller": "My number is 98765 43210",
     "reply": "I have your number as nine eight seven six five, four three two one zero. Is that correct?",
-    "first_sentence_ms": 4977,
-    "total_ms": 4977,
+    "first_sentence_ms": 626,
+    "total_ms": 626,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 4880,
-     "llm_done_ms": 4890,
-     "server_ms": 4894
+     "llm_first_token_ms": 511,
+     "llm_done_ms": 531,
+     "server_ms": 533
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 2,
      "reply": "I have your number as nine eight seven six five, four three two one zero. Is that correct?",
      "done": false,
@@ -72,29 +72,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 4880,
-      "llm_done_ms": 4890,
-      "server_ms": 4894
+      "llm_first_token_ms": 511,
+      "llm_done_ms": 531,
+      "server_ms": 533
      }
     }
    },
    {
     "caller": "Yes, that's right",
-    "reply": "What product are you looking for, such as a trophy, medal, memento, shield, or plaque?",
-    "first_sentence_ms": 1705,
-    "total_ms": 1710,
+    "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
+    "first_sentence_ms": 63,
+    "total_ms": 63,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 1555,
-     "llm_done_ms": 1634,
-     "server_ms": 1635
+     "server_ms": 1
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 3,
-     "reply": "What product are you looking for, such as a trophy, medal, memento, shield, or plaque?",
+     "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
      "done": false,
      "fields": {
       "name": "Rahul Sharma",
@@ -108,36 +106,34 @@
      "lead": null,
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 1555,
-      "llm_done_ms": 1634,
-      "server_ms": 1635
+      "server_ms": 1
      }
     }
    },
    {
     "caller": "I need trophies",
     "reply": "How many pieces do you need?",
-    "first_sentence_ms": 1745,
-    "total_ms": 1745,
+    "first_sentence_ms": 648,
+    "total_ms": 648,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1636,
-     "llm_done_ms": 1665,
-     "server_ms": 1667
+     "llm_first_token_ms": 563,
+     "llm_done_ms": 573,
+     "server_ms": 574
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 4,
      "reply": "How many pieces do you need?",
      "done": false,
      "fields": {
       "name": "Rahul Sharma",
       "phone": "98765 43210",
-      "product": "trophies"
+      "product": "trophy"
      },
      "progress": [
       3,
@@ -149,34 +145,34 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1636,
-      "llm_done_ms": 1665,
-      "server_ms": 1667
+      "llm_first_token_ms": 563,
+      "llm_done_ms": 573,
+      "server_ms": 574
      }
     }
    },
    {
     "caller": "25 pieces",
     "reply": "What is the event, and by which date do you need them?",
-    "first_sentence_ms": 4271,
-    "total_ms": 4273,
+    "first_sentence_ms": 641,
+    "total_ms": 641,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 4189,
-     "llm_done_ms": 4198,
-     "server_ms": 4200
+     "llm_first_token_ms": 556,
+     "llm_done_ms": 564,
+     "server_ms": 565
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 5,
      "reply": "What is the event, and by which date do you need them?",
      "done": false,
      "fields": {
       "name": "Rahul Sharma",
       "phone": "98765 43210",
-      "product": "trophies",
+      "product": "trophy",
       "quantity": "25"
      },
      "progress": [
@@ -189,36 +185,36 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 4189,
-      "llm_done_ms": 4198,
-      "server_ms": 4200
+      "llm_first_token_ms": 556,
+      "llm_done_ms": 564,
+      "server_ms": 565
      }
     }
    },
    {
     "caller": "For our school sports day on 15th February",
     "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
-    "first_sentence_ms": 2143,
-    "total_ms": 2144,
+    "first_sentence_ms": 597,
+    "total_ms": 615,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 2066,
-     "llm_done_ms": 2072,
-     "server_ms": 2074
+     "llm_first_token_ms": 504,
+     "llm_done_ms": 511,
+     "server_ms": 512
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 6,
      "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
      "done": false,
      "fields": {
       "name": "Rahul Sharma",
       "phone": "98765 43210",
-      "product": "trophies",
+      "product": "trophy",
       "quantity": "25",
-      "deadline": "school sports day on 15th February"
+      "deadline": "School sports day on 15th February"
      },
      "progress": [
       5,
@@ -230,36 +226,36 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 2066,
-      "llm_done_ms": 2072,
-      "server_ms": 2074
+      "llm_first_token_ms": 504,
+      "llm_done_ms": 511,
+      "server_ms": 512
      }
     }
    },
    {
     "caller": "Engrave Sports Day 2027 Winner",
     "reply": "Do you have a rough budget in mind? It's okay if not.",
-    "first_sentence_ms": 7493,
-    "total_ms": 7493,
+    "first_sentence_ms": 552,
+    "total_ms": 560,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 7416,
-     "llm_done_ms": 7423,
-     "server_ms": 7424
+     "llm_first_token_ms": 449,
+     "llm_done_ms": 476,
+     "server_ms": 478
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 7,
      "reply": "Do you have a rough budget in mind? It's okay if not.",
      "done": false,
      "fields": {
       "name": "Rahul Sharma",
       "phone": "98765 43210",
-      "product": "trophies",
+      "product": "trophy",
       "quantity": "25",
-      "deadline": "school sports day on 15th February",
+      "deadline": "School sports day on 15th February",
       "engraving": "Sports Day 2027 Winner"
      },
      "progress": [
@@ -272,38 +268,38 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 7416,
-      "llm_done_ms": 7423,
-      "server_ms": 7424
+      "llm_first_token_ms": 449,
+      "llm_done_ms": 476,
+      "server_ms": 478
      }
     }
    },
    {
     "caller": "Around 500 rupees each",
-    "reply": "Let me read that back. Name: Rahul Sharma; Phone: nine eight seven six five, four three two one zero; Product type: trophies; Quantity: 25; Event / deadline: school sports day on 15th February; Engraving / custom text: Sports Day 2027 Winner; Budget: Around 500 rupees each. Is everything correct?",
-    "first_sentence_ms": 585,
-    "total_ms": 585,
+    "reply": "Let me read that back. Name: Rahul Sharma; Phone: nine eight seven six five, four three two one zero; Product type: trophy; Quantity: 25; Event / deadline: School sports day on 15th February; Engraving / custom text: Sports Day 2027 Winner; Budget: 500 rupees each. Is everything correct?",
+    "first_sentence_ms": 1360,
+    "total_ms": 1360,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 504,
-     "llm_done_ms": 510,
-     "server_ms": 512
+     "llm_first_token_ms": 1272,
+     "llm_done_ms": 1278,
+     "server_ms": 1280
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 8,
-     "reply": "Let me read that back. Name: Rahul Sharma; Phone: nine eight seven six five, four three two one zero; Product type: trophies; Quantity: 25; Event / deadline: school sports day on 15th February; Engraving / custom text: Sports Day 2027 Winner; Budget: Around 500 rupees each. Is everything correct?",
+     "reply": "Let me read that back. Name: Rahul Sharma; Phone: nine eight seven six five, four three two one zero; Product type: trophy; Quantity: 25; Event / deadline: School sports day on 15th February; Engraving / custom text: Sports Day 2027 Winner; Budget: 500 rupees each. Is everything correct?",
      "done": false,
      "fields": {
       "name": "Rahul Sharma",
       "phone": "98765 43210",
-      "product": "trophies",
+      "product": "trophy",
       "quantity": "25",
-      "deadline": "school sports day on 15th February",
+      "deadline": "School sports day on 15th February",
       "engraving": "Sports Day 2027 Winner",
-      "budget": "Around 500 rupees each"
+      "budget": "500 rupees each"
      },
      "progress": [
       7,
@@ -315,38 +311,36 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 504,
-      "llm_done_ms": 510,
-      "server_ms": 512
+      "llm_first_token_ms": 1272,
+      "llm_done_ms": 1278,
+      "server_ms": 1280
      }
     }
    },
    {
     "caller": "Yes, everything is correct",
     "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
-    "first_sentence_ms": 1967,
-    "total_ms": 1967,
+    "first_sentence_ms": 80,
+    "total_ms": 81,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 1881,
-     "llm_done_ms": 1887,
-     "server_ms": 1896
+     "server_ms": 10
     },
     "final": {
      "type": "done",
-     "call_id": "91a625896ac44d50892b13bd41342076",
+     "call_id": "491aaaf2be264e92b76a4c437126c53d",
      "turn_seq": 9,
      "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
      "done": true,
      "fields": {
       "name": "Rahul Sharma",
       "phone": "98765 43210",
-      "product": "trophies",
+      "product": "trophy",
       "quantity": "25",
-      "deadline": "school sports day on 15th February",
+      "deadline": "School sports day on 15th February",
       "engraving": "Sports Day 2027 Winner",
-      "budget": "Around 500 rupees each"
+      "budget": "500 rupees each"
      },
      "progress": [
       7,
@@ -354,35 +348,33 @@
      ],
      "callback_mode": false,
      "lead": {
-      "id": 1,
-      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Rahul%20Sharma%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2025%0AEvent%20/%20deadline%3A%20school%20sports%20day%20on%2015th%20February%0AEngraving%20/%20custom%20text%3A%20Sports%20Day%202027%20Winner%0ABudget%3A%20Around%20500%20rupees%20each",
+      "id": 2,
+      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Rahul%20Sharma%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophy%0AQuantity%3A%2025%0AEvent%20/%20deadline%3A%20School%20sports%20day%20on%2015th%20February%0AEngraving%20/%20custom%20text%3A%20Sports%20Day%202027%20Winner%0ABudget%3A%20500%20rupees%20each",
       "lead_type": "enquiry"
      },
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 1881,
-      "llm_done_ms": 1887,
-      "server_ms": 1896
+      "server_ms": 10
      }
     }
    }
   ],
   "final": {
    "type": "done",
-   "call_id": "91a625896ac44d50892b13bd41342076",
+   "call_id": "491aaaf2be264e92b76a4c437126c53d",
    "turn_seq": 9,
    "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
    "done": true,
    "fields": {
     "name": "Rahul Sharma",
     "phone": "98765 43210",
-    "product": "trophies",
+    "product": "trophy",
     "quantity": "25",
-    "deadline": "school sports day on 15th February",
+    "deadline": "School sports day on 15th February",
     "engraving": "Sports Day 2027 Winner",
-    "budget": "Around 500 rupees each"
+    "budget": "500 rupees each"
    },
    "progress": [
     7,
@@ -390,17 +382,15 @@
    ],
    "callback_mode": false,
    "lead": {
-    "id": 1,
-    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Rahul%20Sharma%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2025%0AEvent%20/%20deadline%3A%20school%20sports%20day%20on%2015th%20February%0AEngraving%20/%20custom%20text%3A%20Sports%20Day%202027%20Winner%0ABudget%3A%20Around%20500%20rupees%20each",
+    "id": 2,
+    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Rahul%20Sharma%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophy%0AQuantity%3A%2025%0AEvent%20/%20deadline%3A%20School%20sports%20day%20on%2015th%20February%0AEngraving%20/%20custom%20text%3A%20Sports%20Day%202027%20Winner%0ABudget%3A%20500%20rupees%20each",
     "lead_type": "enquiry"
    },
    "end_silence_ms": null,
    "timing": {
-    "kind": "llm",
+    "kind": "fixed",
     "stt_ms": null,
-    "llm_first_token_ms": 1881,
-    "llm_done_ms": 1887,
-    "server_ms": 1896
+    "server_ms": 10
    }
   },
   "checks": {
@@ -414,23 +404,23 @@
  },
  {
   "name": "hindi_clean",
-  "call_id": "5e115c209384498296cf79a7c33bf6da",
+  "call_id": "6b250de3a0814e6783da0d7a55733e05",
   "turns": [
    {
     "caller": "मेरा नाम सुनीता वर्मा है",
     "reply": "आपका फ़ोन नंबर क्या है? एक-एक अंक करके बताइए।",
-    "first_sentence_ms": 3460,
-    "total_ms": 3460,
+    "first_sentence_ms": 2259,
+    "total_ms": 2259,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 3384,
-     "llm_done_ms": 3391,
-     "server_ms": 3393
+     "llm_first_token_ms": 2135,
+     "llm_done_ms": 2142,
+     "server_ms": 2143
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 1,
      "reply": "आपका फ़ोन नंबर क्या है? एक-एक अंक करके बताइए।",
      "done": false,
@@ -447,27 +437,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 3384,
-      "llm_done_ms": 3391,
-      "server_ms": 3393
+      "llm_first_token_ms": 2135,
+      "llm_done_ms": 2142,
+      "server_ms": 2143
      }
     }
    },
    {
     "caller": "मेरा नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है",
     "reply": "आपका नंबर है: नौ आठ सात छह पाँच, चार तीन दो एक शून्य। क्या यह सही है?",
-    "first_sentence_ms": 1589,
-    "total_ms": 1590,
+    "first_sentence_ms": 5654,
+    "total_ms": 5654,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1505,
-     "llm_done_ms": 1511,
-     "server_ms": 1513
+     "llm_first_token_ms": 5580,
+     "llm_done_ms": 5585,
+     "server_ms": 5587
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 2,
      "reply": "आपका नंबर है: नौ आठ सात छह पाँच, चार तीन दो एक शून्य। क्या यह सही है?",
      "done": false,
@@ -485,29 +475,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1505,
-      "llm_done_ms": 1511,
-      "server_ms": 1513
+      "llm_first_token_ms": 5580,
+      "llm_done_ms": 5585,
+      "server_ms": 5587
      }
     }
    },
    {
     "caller": "हाँ, सही है",
-    "reply": "आप किस तरह का प्रोडक्ट बनवाना चाहती हैं, जैसे कि ट्रॉफी, मेडल या शील्ड?",
-    "first_sentence_ms": 597,
-    "total_ms": 601,
+    "reply": "आपको कौन सा प्रोडक्ट चाहिए: ट्रॉफी, मेडल, मोमेंटो, शील्ड या कुछ और?",
+    "first_sentence_ms": 76,
+    "total_ms": 76,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 425,
-     "llm_done_ms": 536,
-     "server_ms": 537
+     "server_ms": 1
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 3,
-     "reply": "आप किस तरह का प्रोडक्ट बनवाना चाहती हैं, जैसे कि ट्रॉफी, मेडल या शील्ड?",
+     "reply": "आपको कौन सा प्रोडक्ट चाहिए: ट्रॉफी, मेडल, मोमेंटो, शील्ड या कुछ और?",
      "done": false,
      "fields": {
       "name": "सुनीता वर्मा",
@@ -521,29 +509,27 @@
      "lead": null,
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 425,
-      "llm_done_ms": 536,
-      "server_ms": 537
+      "server_ms": 1
      }
     }
    },
    {
     "caller": "मुझे मेडल चाहिए",
     "reply": "आपको कितने पीस चाहिए?",
-    "first_sentence_ms": 580,
-    "total_ms": 581,
+    "first_sentence_ms": 6167,
+    "total_ms": 6167,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 507,
-     "llm_done_ms": 511,
-     "server_ms": 513
+     "llm_first_token_ms": 6085,
+     "llm_done_ms": 6089,
+     "server_ms": 6091
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 4,
      "reply": "आपको कितने पीस चाहिए?",
      "done": false,
@@ -562,27 +548,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 507,
-      "llm_done_ms": 511,
-      "server_ms": 513
+      "llm_first_token_ms": 6085,
+      "llm_done_ms": 6089,
+      "server_ms": 6091
      }
     }
    },
    {
     "caller": "सौ मेडल",
     "reply": "यह किस इवेंट के लिए है, और आपको किस तारीख तक चाहिए?",
-    "first_sentence_ms": 2434,
-    "total_ms": 2434,
+    "first_sentence_ms": 543,
+    "total_ms": 543,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 2348,
-     "llm_done_ms": 2355,
-     "server_ms": 2357
+     "llm_first_token_ms": 478,
+     "llm_done_ms": 484,
+     "server_ms": 485
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 5,
      "reply": "यह किस इवेंट के लिए है, और आपको किस तारीख तक चाहिए?",
      "done": false,
@@ -602,27 +588,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 2348,
-      "llm_done_ms": 2355,
-      "server_ms": 2357
+      "llm_first_token_ms": 478,
+      "llm_done_ms": 484,
+      "server_ms": 485
      }
     }
    },
    {
     "caller": "अगले महीने दस तारीख को वार्षिक समारोह है",
     "reply": "क्या आप इन पर कुछ लिखवाना चाहते हैं? अभी तय नहीं है तो कोई बात नहीं।",
-    "first_sentence_ms": 678,
-    "total_ms": 682,
+    "first_sentence_ms": 6631,
+    "total_ms": 6632,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 605,
-     "llm_done_ms": 609,
-     "server_ms": 612
+     "llm_first_token_ms": 6549,
+     "llm_done_ms": 6557,
+     "server_ms": 6559
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 6,
      "reply": "क्या आप इन पर कुछ लिखवाना चाहते हैं? अभी तय नहीं है तो कोई बात नहीं।",
      "done": false,
@@ -631,7 +617,7 @@
       "phone": "98765 43210",
       "product": "मेडल",
       "quantity": "100",
-      "deadline": "अगले महीने की दस तारीख को वार्षिक समारोह"
+      "deadline": "अगले महीने दस तारीख को वार्षिक समारोह"
      },
      "progress": [
       5,
@@ -643,27 +629,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 605,
-      "llm_done_ms": 609,
-      "server_ms": 612
+      "llm_first_token_ms": 6549,
+      "llm_done_ms": 6557,
+      "server_ms": 6559
      }
     }
    },
    {
     "caller": "सेंट मैरी स्कूल लिखना है",
     "reply": "क्या आपका कोई अंदाज़न बजट है? न हो तो भी कोई बात नहीं।",
-    "first_sentence_ms": 694,
-    "total_ms": 694,
+    "first_sentence_ms": 809,
+    "total_ms": 811,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 611,
-     "llm_done_ms": 619,
-     "server_ms": 621
+     "llm_first_token_ms": 728,
+     "llm_done_ms": 735,
+     "server_ms": 738
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 7,
      "reply": "क्या आपका कोई अंदाज़न बजट है? न हो तो भी कोई बात नहीं।",
      "done": false,
@@ -672,7 +658,7 @@
       "phone": "98765 43210",
       "product": "मेडल",
       "quantity": "100",
-      "deadline": "अगले महीने की दस तारीख को वार्षिक समारोह",
+      "deadline": "अगले महीने दस तारीख को वार्षिक समारोह",
       "engraving": "सेंट मैरी स्कूल"
      },
      "progress": [
@@ -685,36 +671,36 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 611,
-      "llm_done_ms": 619,
-      "server_ms": 621
+      "llm_first_token_ms": 728,
+      "llm_done_ms": 735,
+      "server_ms": 738
      }
     }
    },
    {
     "caller": "बजट अभी तय नहीं है",
-    "reply": "एक बार दोहरा देती हूँ। नाम: सुनीता वर्मा; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: मेडल; मात्रा: 100; इवेंट / तारीख: अगले महीने की दस तारीख को वार्षिक समारोह; लिखवाना / एंग्रेविंग: सेंट मैरी स्कूल; बजट: not specified। क्या सब सही है?",
-    "first_sentence_ms": 628,
-    "total_ms": 630,
+    "reply": "एक बार दोहरा देती हूँ। नाम: सुनीता वर्मा; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: मेडल; मात्रा: 100; इवेंट / तारीख: अगले महीने दस तारीख को वार्षिक समारोह; लिखवाना / एंग्रेविंग: सेंट मैरी स्कूल; बजट: not specified। क्या सब सही है?",
+    "first_sentence_ms": 7720,
+    "total_ms": 7720,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 556,
-     "llm_done_ms": 562,
-     "server_ms": 564
+     "llm_first_token_ms": 7629,
+     "llm_done_ms": 7640,
+     "server_ms": 7643
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 8,
-     "reply": "एक बार दोहरा देती हूँ। नाम: सुनीता वर्मा; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: मेडल; मात्रा: 100; इवेंट / तारीख: अगले महीने की दस तारीख को वार्षिक समारोह; लिखवाना / एंग्रेविंग: सेंट मैरी स्कूल; बजट: not specified। क्या सब सही है?",
+     "reply": "एक बार दोहरा देती हूँ। नाम: सुनीता वर्मा; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: मेडल; मात्रा: 100; इवेंट / तारीख: अगले महीने दस तारीख को वार्षिक समारोह; लिखवाना / एंग्रेविंग: सेंट मैरी स्कूल; बजट: not specified। क्या सब सही है?",
      "done": false,
      "fields": {
       "name": "सुनीता वर्मा",
       "phone": "98765 43210",
       "product": "मेडल",
       "quantity": "100",
-      "deadline": "अगले महीने की दस तारीख को वार्षिक समारोह",
+      "deadline": "अगले महीने दस तारीख को वार्षिक समारोह",
       "engraving": "सेंट मैरी स्कूल",
       "budget": "not specified"
      },
@@ -728,27 +714,25 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 556,
-      "llm_done_ms": 562,
-      "server_ms": 564
+      "llm_first_token_ms": 7629,
+      "llm_done_ms": 7640,
+      "server_ms": 7643
      }
     }
    },
    {
     "caller": "हाँ, सब सही है",
     "reply": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
-    "first_sentence_ms": 5350,
-    "total_ms": 5353,
+    "first_sentence_ms": 93,
+    "total_ms": 93,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 5268,
-     "llm_done_ms": 5274,
-     "server_ms": 5283
+     "server_ms": 9
     },
     "final": {
      "type": "done",
-     "call_id": "5e115c209384498296cf79a7c33bf6da",
+     "call_id": "6b250de3a0814e6783da0d7a55733e05",
      "turn_seq": 9,
      "reply": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
      "done": true,
@@ -757,7 +741,7 @@
       "phone": "98765 43210",
       "product": "मेडल",
       "quantity": "100",
-      "deadline": "अगले महीने की दस तारीख को वार्षिक समारोह",
+      "deadline": "अगले महीने दस तारीख को वार्षिक समारोह",
       "engraving": "सेंट मैरी स्कूल",
       "budget": "not specified"
      },
@@ -767,24 +751,22 @@
      ],
      "callback_mode": false,
      "lead": {
-      "id": 2,
-      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20%E0%A4%B8%E0%A5%81%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%AE%E0%A4%BE%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20%E0%A4%AE%E0%A5%87%E0%A4%A1%E0%A4%B2%0AQuantity%3A%20100%0AEvent%20/%20deadline%3A%20%E0%A4%85%E0%A4%97%E0%A4%B2%E0%A5%87%20%E0%A4%AE%E0%A4%B9%E0%A5%80%E0%A4%A8%E0%A5%87%20%E0%A4%95%E0%A5%80%20%E0%A4%A6%E0%A4%B8%20%E0%A4%A4%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%96%20%E0%A4%95%E0%A5%8B%20%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BE%E0%A4%B0%E0%A5%8B%E0%A4%B9%0AEngraving%20/%20custom%20text%3A%20%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%9F%20%E0%A4%AE%E0%A5%88%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%82%E0%A4%B2%0ABudget%3A%20not%20specified",
+      "id": 3,
+      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20%E0%A4%B8%E0%A5%81%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%AE%E0%A4%BE%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20%E0%A4%AE%E0%A5%87%E0%A4%A1%E0%A4%B2%0AQuantity%3A%20100%0AEvent%20/%20deadline%3A%20%E0%A4%85%E0%A4%97%E0%A4%B2%E0%A5%87%20%E0%A4%AE%E0%A4%B9%E0%A5%80%E0%A4%A8%E0%A5%87%20%E0%A4%A6%E0%A4%B8%20%E0%A4%A4%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%96%20%E0%A4%95%E0%A5%8B%20%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BE%E0%A4%B0%E0%A5%8B%E0%A4%B9%0AEngraving%20/%20custom%20text%3A%20%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%9F%20%E0%A4%AE%E0%A5%88%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%82%E0%A4%B2%0ABudget%3A%20not%20specified",
       "lead_type": "enquiry"
      },
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 5268,
-      "llm_done_ms": 5274,
-      "server_ms": 5283
+      "server_ms": 9
      }
     }
    }
   ],
   "final": {
    "type": "done",
-   "call_id": "5e115c209384498296cf79a7c33bf6da",
+   "call_id": "6b250de3a0814e6783da0d7a55733e05",
    "turn_seq": 9,
    "reply": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
    "done": true,
@@ -793,7 +775,7 @@
     "phone": "98765 43210",
     "product": "मेडल",
     "quantity": "100",
-    "deadline": "अगले महीने की दस तारीख को वार्षिक समारोह",
+    "deadline": "अगले महीने दस तारीख को वार्षिक समारोह",
     "engraving": "सेंट मैरी स्कूल",
     "budget": "not specified"
    },
@@ -803,17 +785,15 @@
    ],
    "callback_mode": false,
    "lead": {
-    "id": 2,
-    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20%E0%A4%B8%E0%A5%81%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%AE%E0%A4%BE%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20%E0%A4%AE%E0%A5%87%E0%A4%A1%E0%A4%B2%0AQuantity%3A%20100%0AEvent%20/%20deadline%3A%20%E0%A4%85%E0%A4%97%E0%A4%B2%E0%A5%87%20%E0%A4%AE%E0%A4%B9%E0%A5%80%E0%A4%A8%E0%A5%87%20%E0%A4%95%E0%A5%80%20%E0%A4%A6%E0%A4%B8%20%E0%A4%A4%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%96%20%E0%A4%95%E0%A5%8B%20%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BE%E0%A4%B0%E0%A5%8B%E0%A4%B9%0AEngraving%20/%20custom%20text%3A%20%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%9F%20%E0%A4%AE%E0%A5%88%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%82%E0%A4%B2%0ABudget%3A%20not%20specified",
+    "id": 3,
+    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20%E0%A4%B8%E0%A5%81%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%AE%E0%A4%BE%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20%E0%A4%AE%E0%A5%87%E0%A4%A1%E0%A4%B2%0AQuantity%3A%20100%0AEvent%20/%20deadline%3A%20%E0%A4%85%E0%A4%97%E0%A4%B2%E0%A5%87%20%E0%A4%AE%E0%A4%B9%E0%A5%80%E0%A4%A8%E0%A5%87%20%E0%A4%A6%E0%A4%B8%20%E0%A4%A4%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%96%20%E0%A4%95%E0%A5%8B%20%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BE%E0%A4%B0%E0%A5%8B%E0%A4%B9%0AEngraving%20/%20custom%20text%3A%20%E0%A4%B8%E0%A5%87%E0%A4%82%E0%A4%9F%20%E0%A4%AE%E0%A5%88%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%82%E0%A4%B2%0ABudget%3A%20not%20specified",
     "lead_type": "enquiry"
    },
    "end_silence_ms": null,
    "timing": {
-    "kind": "llm",
+    "kind": "fixed",
     "stt_ms": null,
-    "llm_first_token_ms": 5268,
-    "llm_done_ms": 5274,
-    "server_ms": 5283
+    "server_ms": 9
    }
   },
   "checks": {
@@ -828,23 +808,23 @@
  },
  {
   "name": "hinglish",
-  "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+  "call_id": "19cda37338fb4cb29d70235cb365c751",
   "turns": [
    {
     "caller": "Haan ji, main Amit bol raha hoon",
     "reply": "आपका फ़ोन नंबर क्या है? एक-एक अंक करके बताइए।",
-    "first_sentence_ms": 2135,
-    "total_ms": 2136,
+    "first_sentence_ms": 4915,
+    "total_ms": 4915,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 2060,
-     "llm_done_ms": 2064,
-     "server_ms": 2066
+     "llm_first_token_ms": 4827,
+     "llm_done_ms": 4835,
+     "server_ms": 4836
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 1,
      "reply": "आपका फ़ोन नंबर क्या है? एक-एक अंक करके बताइए।",
      "done": false,
@@ -861,27 +841,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 2060,
-      "llm_done_ms": 2064,
-      "server_ms": 2066
+      "llm_first_token_ms": 4827,
+      "llm_done_ms": 4835,
+      "server_ms": 4836
      }
     }
    },
    {
     "caller": "mera number hai nau aath saat chhe paanch, chaar teen do ek shunya",
     "reply": "आपका नंबर है: नौ आठ सात छह पाँच, चार तीन दो एक शून्य। क्या यह सही है?",
-    "first_sentence_ms": 1117,
-    "total_ms": 1120,
+    "first_sentence_ms": 4742,
+    "total_ms": 4743,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1033,
-     "llm_done_ms": 1034,
-     "server_ms": 1044
+     "llm_first_token_ms": 4670,
+     "llm_done_ms": 4678,
+     "server_ms": 4680
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 2,
      "reply": "आपका नंबर है: नौ आठ सात छह पाँच, चार तीन दो एक शून्य। क्या यह सही है?",
      "done": false,
@@ -899,29 +879,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1033,
-      "llm_done_ms": 1034,
-      "server_ms": 1044
+      "llm_first_token_ms": 4670,
+      "llm_done_ms": 4678,
+      "server_ms": 4680
      }
     }
    },
    {
     "caller": "haan sahi hai",
-    "reply": "Aapko kis tarah ka product chahiye, jaise trophy, medal ya plaque?",
-    "first_sentence_ms": 2803,
-    "total_ms": 2808,
+    "reply": "आपको कौन सा प्रोडक्ट चाहिए: ट्रॉफी, मेडल, मोमेंटो, शील्ड या कुछ और?",
+    "first_sentence_ms": 77,
+    "total_ms": 77,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 2680,
-     "llm_done_ms": 2735,
-     "server_ms": 2736
+     "server_ms": 1
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 3,
-     "reply": "Aapko kis tarah ka product chahiye, jaise trophy, medal ya plaque?",
+     "reply": "आपको कौन सा प्रोडक्ट चाहिए: ट्रॉफी, मेडल, मोमेंटो, शील्ड या कुछ और?",
      "done": false,
      "fields": {
       "name": "Amit",
@@ -935,29 +913,27 @@
      "lead": null,
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 2680,
-      "llm_done_ms": 2735,
-      "server_ms": 2736
+      "server_ms": 1
      }
     }
    },
    {
     "caller": "mujhe 20 trophies chahiye next week ke liye, corporate event hai 22 tareekh ko",
     "reply": "क्या आप इन पर कुछ लिखवाना चाहते हैं? अभी तय नहीं है तो कोई बात नहीं।",
-    "first_sentence_ms": 2895,
-    "total_ms": 2898,
+    "first_sentence_ms": 607,
+    "total_ms": 608,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 2739,
-     "llm_done_ms": 2815,
-     "server_ms": 2819
+     "llm_first_token_ms": 454,
+     "llm_done_ms": 530,
+     "server_ms": 532
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 4,
      "reply": "क्या आप इन पर कुछ लिखवाना चाहते हैं? अभी तय नहीं है तो कोई बात नहीं।",
      "done": false,
@@ -966,7 +942,7 @@
       "phone": "98765 43210",
       "product": "trophies",
       "quantity": "20",
-      "deadline": "corporate event 22 tareekh ko"
+      "deadline": "22 tareekh"
      },
      "progress": [
       5,
@@ -978,27 +954,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 2739,
-      "llm_done_ms": 2815,
-      "server_ms": 2819
+      "llm_first_token_ms": 454,
+      "llm_done_ms": 530,
+      "server_ms": 532
      }
     }
    },
    {
     "caller": "engraving mein Best Employee 2026 likhna hai",
     "reply": "क्या आपका कोई अंदाज़न बजट है? न हो तो भी कोई बात नहीं।",
-    "first_sentence_ms": 536,
-    "total_ms": 536,
+    "first_sentence_ms": 777,
+    "total_ms": 777,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 460,
-     "llm_done_ms": 467,
-     "server_ms": 469
+     "llm_first_token_ms": 668,
+     "llm_done_ms": 674,
+     "server_ms": 675
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 5,
      "reply": "क्या आपका कोई अंदाज़न बजट है? न हो तो भी कोई बात नहीं।",
      "done": false,
@@ -1007,7 +983,7 @@
       "phone": "98765 43210",
       "product": "trophies",
       "quantity": "20",
-      "deadline": "corporate event 22 tareekh ko",
+      "deadline": "22 tareekh",
       "engraving": "Best Employee 2026"
      },
      "progress": [
@@ -1020,36 +996,36 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 460,
-      "llm_done_ms": 467,
-      "server_ms": 469
+      "llm_first_token_ms": 668,
+      "llm_done_ms": 674,
+      "server_ms": 675
      }
     }
    },
    {
     "caller": "budget kuch 800 per piece",
-    "reply": "एक बार दोहरा देती हूँ। नाम: Amit; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: trophies; मात्रा: 20; इवेंट / तारीख: corporate event 22 tareekh ko; लिखवाना / एंग्रेविंग: Best Employee 2026; बजट: 800 per piece। क्या सब सही है?",
-    "first_sentence_ms": 3458,
-    "total_ms": 3460,
+    "reply": "एक बार दोहरा देती हूँ। नाम: Amit; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: trophies; मात्रा: 20; इवेंट / तारीख: 22 tareekh; लिखवाना / एंग्रेविंग: Best Employee 2026; बजट: 800 per piece। क्या सब सही है?",
+    "first_sentence_ms": 4227,
+    "total_ms": 4230,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 3373,
-     "llm_done_ms": 3384,
-     "server_ms": 3386
+     "llm_first_token_ms": 4143,
+     "llm_done_ms": 4150,
+     "server_ms": 4152
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 6,
-     "reply": "एक बार दोहरा देती हूँ। नाम: Amit; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: trophies; मात्रा: 20; इवेंट / तारीख: corporate event 22 tareekh ko; लिखवाना / एंग्रेविंग: Best Employee 2026; बजट: 800 per piece। क्या सब सही है?",
+     "reply": "एक बार दोहरा देती हूँ। नाम: Amit; फ़ोन: नौ आठ सात छह पाँच, चार तीन दो एक शून्य; प्रोडक्ट: trophies; मात्रा: 20; इवेंट / तारीख: 22 tareekh; लिखवाना / एंग्रेविंग: Best Employee 2026; बजट: 800 per piece। क्या सब सही है?",
      "done": false,
      "fields": {
       "name": "Amit",
       "phone": "98765 43210",
       "product": "trophies",
       "quantity": "20",
-      "deadline": "corporate event 22 tareekh ko",
+      "deadline": "22 tareekh",
       "engraving": "Best Employee 2026",
       "budget": "800 per piece"
      },
@@ -1063,27 +1039,25 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 3373,
-      "llm_done_ms": 3384,
-      "server_ms": 3386
+      "llm_first_token_ms": 4143,
+      "llm_done_ms": 4150,
+      "server_ms": 4152
      }
     }
    },
    {
     "caller": "haan bilkul sahi",
     "reply": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
-    "first_sentence_ms": 518,
-    "total_ms": 518,
+    "first_sentence_ms": 78,
+    "total_ms": 78,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 437,
-     "llm_done_ms": 447,
-     "server_ms": 453
+     "server_ms": 9
     },
     "final": {
      "type": "done",
-     "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+     "call_id": "19cda37338fb4cb29d70235cb365c751",
      "turn_seq": 7,
      "reply": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
      "done": true,
@@ -1092,7 +1066,7 @@
       "phone": "98765 43210",
       "product": "trophies",
       "quantity": "20",
-      "deadline": "corporate event 22 tareekh ko",
+      "deadline": "22 tareekh",
       "engraving": "Best Employee 2026",
       "budget": "800 per piece"
      },
@@ -1102,24 +1076,22 @@
      ],
      "callback_mode": false,
      "lead": {
-      "id": 3,
-      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Amit%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2020%0AEvent%20/%20deadline%3A%20corporate%20event%2022%20tareekh%20ko%0AEngraving%20/%20custom%20text%3A%20Best%20Employee%202026%0ABudget%3A%20800%20per%20piece",
+      "id": 4,
+      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Amit%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2020%0AEvent%20/%20deadline%3A%2022%20tareekh%0AEngraving%20/%20custom%20text%3A%20Best%20Employee%202026%0ABudget%3A%20800%20per%20piece",
       "lead_type": "enquiry"
      },
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 437,
-      "llm_done_ms": 447,
-      "server_ms": 453
+      "server_ms": 9
      }
     }
    }
   ],
   "final": {
    "type": "done",
-   "call_id": "b939f1d199cc450eb7a1e39d7a07b752",
+   "call_id": "19cda37338fb4cb29d70235cb365c751",
    "turn_seq": 7,
    "reply": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
    "done": true,
@@ -1128,7 +1100,7 @@
     "phone": "98765 43210",
     "product": "trophies",
     "quantity": "20",
-    "deadline": "corporate event 22 tareekh ko",
+    "deadline": "22 tareekh",
     "engraving": "Best Employee 2026",
     "budget": "800 per piece"
    },
@@ -1138,17 +1110,15 @@
    ],
    "callback_mode": false,
    "lead": {
-    "id": 3,
-    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Amit%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2020%0AEvent%20/%20deadline%3A%20corporate%20event%2022%20tareekh%20ko%0AEngraving%20/%20custom%20text%3A%20Best%20Employee%202026%0ABudget%3A%20800%20per%20piece",
+    "id": 4,
+    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Amit%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2020%0AEvent%20/%20deadline%3A%2022%20tareekh%0AEngraving%20/%20custom%20text%3A%20Best%20Employee%202026%0ABudget%3A%20800%20per%20piece",
     "lead_type": "enquiry"
    },
    "end_silence_ms": null,
    "timing": {
-    "kind": "llm",
+    "kind": "fixed",
     "stt_ms": null,
-    "llm_first_token_ms": 437,
-    "llm_done_ms": 447,
-    "server_ms": 453
+    "server_ms": 9
    }
   },
   "checks": {
@@ -1162,23 +1132,23 @@
  },
  {
   "name": "noisy_phone",
-  "call_id": "c64ddd08d6d6411188410213a37e1542",
+  "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
   "turns": [
    {
     "caller": "I am Priya",
     "reply": "What is your phone number? Please say it digit by digit.",
-    "first_sentence_ms": 1053,
-    "total_ms": 1053,
+    "first_sentence_ms": 516,
+    "total_ms": 518,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 971,
-     "llm_done_ms": 980,
-     "server_ms": 982
+     "llm_first_token_ms": 436,
+     "llm_done_ms": 444,
+     "server_ms": 445
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 1,
      "reply": "What is your phone number? Please say it digit by digit.",
      "done": false,
@@ -1195,27 +1165,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 971,
-      "llm_done_ms": 980,
-      "server_ms": 982
+      "llm_first_token_ms": 436,
+      "llm_done_ms": 444,
+      "server_ms": 445
      }
     }
    },
    {
     "caller": "nine eight seven six five four three two one",
     "reply": "Sorry, I didn't get the full number. Could you say it again, slowly, digit by digit?",
-    "first_sentence_ms": 567,
-    "total_ms": 568,
+    "first_sentence_ms": 591,
+    "total_ms": 591,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 489,
-     "llm_done_ms": 497,
-     "server_ms": 500
+     "llm_first_token_ms": 521,
+     "llm_done_ms": 527,
+     "server_ms": 528
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 2,
      "reply": "Sorry, I didn't get the full number. Could you say it again, slowly, digit by digit?",
      "done": false,
@@ -1232,27 +1202,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 489,
-      "llm_done_ms": 497,
-      "server_ms": 500
+      "llm_first_token_ms": 521,
+      "llm_done_ms": 527,
+      "server_ms": 528
      }
     }
    },
    {
     "caller": "Sorry, it is nine eight seven six five, four three two one zero",
     "reply": "I have your number as nine eight seven six five, four three two one zero. Is that correct?",
-    "first_sentence_ms": 6701,
-    "total_ms": 6701,
+    "first_sentence_ms": 528,
+    "total_ms": 528,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 6619,
-     "llm_done_ms": 6627,
-     "server_ms": 6628
+     "llm_first_token_ms": 444,
+     "llm_done_ms": 451,
+     "server_ms": 452
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 3,
      "reply": "I have your number as nine eight seven six five, four three two one zero. Is that correct?",
      "done": false,
@@ -1270,29 +1240,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 6619,
-      "llm_done_ms": 6627,
-      "server_ms": 6628
+      "llm_first_token_ms": 444,
+      "llm_done_ms": 451,
+      "server_ms": 452
      }
     }
    },
    {
     "caller": "yes",
-    "reply": "What product are you looking for, such as a trophy, medal, memento, shield, or plaque?",
-    "first_sentence_ms": 809,
-    "total_ms": 816,
+    "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
+    "first_sentence_ms": 3606,
+    "total_ms": 3606,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 602,
-     "llm_done_ms": 727,
-     "server_ms": 728
+     "server_ms": 1
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 4,
-     "reply": "What product are you looking for, such as a trophy, medal, memento, shield, or plaque?",
+     "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
      "done": false,
      "fields": {
       "name": "Priya",
@@ -1306,29 +1274,27 @@
      "lead": null,
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 602,
-      "llm_done_ms": 727,
-      "server_ms": 728
+      "server_ms": 1
      }
     }
    },
    {
     "caller": "shields",
     "reply": "How many pieces do you need?",
-    "first_sentence_ms": 924,
-    "total_ms": 925,
+    "first_sentence_ms": 491,
+    "total_ms": 492,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 847,
-     "llm_done_ms": 855,
-     "server_ms": 857
+     "llm_first_token_ms": 422,
+     "llm_done_ms": 431,
+     "server_ms": 432
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 5,
      "reply": "How many pieces do you need?",
      "done": false,
@@ -1347,27 +1313,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 847,
-      "llm_done_ms": 855,
-      "server_ms": 857
+      "llm_first_token_ms": 422,
+      "llm_done_ms": 431,
+      "server_ms": 432
      }
     }
    },
    {
     "caller": "ten",
     "reply": "What is the event, and by which date do you need them?",
-    "first_sentence_ms": 893,
-    "total_ms": 896,
+    "first_sentence_ms": 601,
+    "total_ms": 601,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 816,
-     "llm_done_ms": 821,
-     "server_ms": 824
+     "llm_first_token_ms": 516,
+     "llm_done_ms": 525,
+     "server_ms": 526
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 6,
      "reply": "What is the event, and by which date do you need them?",
      "done": false,
@@ -1387,27 +1353,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 816,
-      "llm_done_ms": 821,
-      "server_ms": 824
+      "llm_first_token_ms": 516,
+      "llm_done_ms": 525,
+      "server_ms": 526
      }
     }
    },
    {
     "caller": "annual day next Friday",
     "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
-    "first_sentence_ms": 2339,
-    "total_ms": 2339,
+    "first_sentence_ms": 559,
+    "total_ms": 560,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 2260,
-     "llm_done_ms": 2266,
-     "server_ms": 2268
+     "llm_first_token_ms": 471,
+     "llm_done_ms": 477,
+     "server_ms": 479
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 7,
      "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
      "done": false,
@@ -1428,27 +1394,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 2260,
-      "llm_done_ms": 2266,
-      "server_ms": 2268
+      "llm_first_token_ms": 471,
+      "llm_done_ms": 477,
+      "server_ms": 479
      }
     }
    },
    {
     "caller": "no engraving",
     "reply": "Do you have a rough budget in mind? It's okay if not.",
-    "first_sentence_ms": 1782,
-    "total_ms": 1783,
+    "first_sentence_ms": 12484,
+    "total_ms": 12484,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1702,
-     "llm_done_ms": 1709,
-     "server_ms": 1711
+     "llm_first_token_ms": 12412,
+     "llm_done_ms": 12418,
+     "server_ms": 12420
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 8,
      "reply": "Do you have a rough budget in mind? It's okay if not.",
      "done": false,
@@ -1470,27 +1436,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1702,
-      "llm_done_ms": 1709,
-      "server_ms": 1711
+      "llm_first_token_ms": 12412,
+      "llm_done_ms": 12418,
+      "server_ms": 12420
      }
     }
    },
    {
     "caller": "not sure about the budget",
     "reply": "Let me read that back. Name: Priya; Phone: nine eight seven six five, four three two one zero; Product type: shields; Quantity: 10; Event / deadline: annual day next Friday; Engraving / custom text: no engraving; Budget: not specified. Is everything correct?",
-    "first_sentence_ms": 886,
-    "total_ms": 886,
+    "first_sentence_ms": 7721,
+    "total_ms": 7721,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 807,
-     "llm_done_ms": 817,
-     "server_ms": 819
+     "llm_first_token_ms": 7628,
+     "llm_done_ms": 7636,
+     "server_ms": 7638
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 9,
      "reply": "Let me read that back. Name: Priya; Phone: nine eight seven six five, four three two one zero; Product type: shields; Quantity: 10; Event / deadline: annual day next Friday; Engraving / custom text: no engraving; Budget: not specified. Is everything correct?",
      "done": false,
@@ -1513,27 +1479,25 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 807,
-      "llm_done_ms": 817,
-      "server_ms": 819
+      "llm_first_token_ms": 7628,
+      "llm_done_ms": 7636,
+      "server_ms": 7638
      }
     }
    },
    {
     "caller": "yes correct",
     "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
-    "first_sentence_ms": 1180,
-    "total_ms": 1180,
+    "first_sentence_ms": 76,
+    "total_ms": 76,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 1095,
-     "llm_done_ms": 1100,
-     "server_ms": 1111
+     "server_ms": 12
     },
     "final": {
      "type": "done",
-     "call_id": "c64ddd08d6d6411188410213a37e1542",
+     "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
      "turn_seq": 10,
      "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
      "done": true,
@@ -1552,24 +1516,22 @@
      ],
      "callback_mode": false,
      "lead": {
-      "id": 4,
+      "id": 5,
       "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Priya%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20shields%0AQuantity%3A%2010%0AEvent%20/%20deadline%3A%20annual%20day%20next%20Friday%0AEngraving%20/%20custom%20text%3A%20no%20engraving%0ABudget%3A%20not%20specified",
       "lead_type": "enquiry"
      },
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 1095,
-      "llm_done_ms": 1100,
-      "server_ms": 1111
+      "server_ms": 12
      }
     }
    }
   ],
   "final": {
    "type": "done",
-   "call_id": "c64ddd08d6d6411188410213a37e1542",
+   "call_id": "bd6fb15fbb6a45eea13354423c2dea38",
    "turn_seq": 10,
    "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
    "done": true,
@@ -1588,17 +1550,15 @@
    ],
    "callback_mode": false,
    "lead": {
-    "id": 4,
+    "id": 5,
     "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Priya%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20shields%0AQuantity%3A%2010%0AEvent%20/%20deadline%3A%20annual%20day%20next%20Friday%0AEngraving%20/%20custom%20text%3A%20no%20engraving%0ABudget%3A%20not%20specified",
     "lead_type": "enquiry"
    },
    "end_silence_ms": null,
    "timing": {
-    "kind": "llm",
+    "kind": "fixed",
     "stt_ms": null,
-    "llm_first_token_ms": 1095,
-    "llm_done_ms": 1100,
-    "server_ms": 1111
+    "server_ms": 12
    }
   },
   "checks": {
@@ -1612,23 +1572,23 @@
  },
  {
   "name": "changes_mind",
-  "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+  "call_id": "8492b49775dc40e2927a4e2f931a6d81",
   "turns": [
    {
     "caller": "My name is Neha",
     "reply": "What is your phone number? Please say it digit by digit.",
-    "first_sentence_ms": 1386,
-    "total_ms": 1388,
+    "first_sentence_ms": 609,
+    "total_ms": 609,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1304,
-     "llm_done_ms": 1320,
-     "server_ms": 1323
+     "llm_first_token_ms": 511,
+     "llm_done_ms": 514,
+     "server_ms": 515
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 1,
      "reply": "What is your phone number? Please say it digit by digit.",
      "done": false,
@@ -1645,27 +1605,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1304,
-      "llm_done_ms": 1320,
-      "server_ms": 1323
+      "llm_first_token_ms": 511,
+      "llm_done_ms": 514,
+      "server_ms": 515
      }
     }
    },
    {
     "caller": "9988776655",
     "reply": "I have your number as nine nine eight eight seven, seven six six five five. Is that correct?",
-    "first_sentence_ms": 912,
-    "total_ms": 914,
+    "first_sentence_ms": 3440,
+    "total_ms": 3440,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 832,
-     "llm_done_ms": 841,
-     "server_ms": 844
+     "llm_first_token_ms": 3370,
+     "llm_done_ms": 3377,
+     "server_ms": 3379
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 2,
      "reply": "I have your number as nine nine eight eight seven, seven six six five five. Is that correct?",
      "done": false,
@@ -1683,29 +1643,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 832,
-      "llm_done_ms": 841,
-      "server_ms": 844
+      "llm_first_token_ms": 3370,
+      "llm_done_ms": 3377,
+      "server_ms": 3379
      }
     }
    },
    {
     "caller": "yes",
-    "reply": "What type of product would you like, such as a trophy, medal, memento, shield, or plaque?",
-    "first_sentence_ms": 824,
-    "total_ms": 830,
+    "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
+    "first_sentence_ms": 60,
+    "total_ms": 60,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 623,
-     "llm_done_ms": 759,
-     "server_ms": 760
+     "server_ms": 1
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 3,
-     "reply": "What type of product would you like, such as a trophy, medal, memento, shield, or plaque?",
+     "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
      "done": false,
      "fields": {
       "name": "Neha",
@@ -1719,29 +1677,27 @@
      "lead": null,
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 623,
-      "llm_done_ms": 759,
-      "server_ms": 760
+      "server_ms": 1
      }
     }
    },
    {
     "caller": "trophies",
     "reply": "How many pieces do you need?",
-    "first_sentence_ms": 1968,
-    "total_ms": 1968,
+    "first_sentence_ms": 4970,
+    "total_ms": 4970,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1889,
-     "llm_done_ms": 1899,
-     "server_ms": 1901
+     "llm_first_token_ms": 4894,
+     "llm_done_ms": 4900,
+     "server_ms": 4902
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 4,
      "reply": "How many pieces do you need?",
      "done": false,
@@ -1760,27 +1716,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1889,
-      "llm_done_ms": 1899,
-      "server_ms": 1901
+      "llm_first_token_ms": 4894,
+      "llm_done_ms": 4900,
+      "server_ms": 4902
      }
     }
    },
    {
     "caller": "50",
     "reply": "What is the event, and by which date do you need them?",
-    "first_sentence_ms": 4378,
-    "total_ms": 4378,
+    "first_sentence_ms": 662,
+    "total_ms": 662,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 4127,
-     "llm_done_ms": 4132,
-     "server_ms": 4259
+     "llm_first_token_ms": 563,
+     "llm_done_ms": 563,
+     "server_ms": 572
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 5,
      "reply": "What is the event, and by which date do you need them?",
      "done": false,
@@ -1800,27 +1756,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 4127,
-      "llm_done_ms": 4132,
-      "server_ms": 4259
+      "llm_first_token_ms": 563,
+      "llm_done_ms": 563,
+      "server_ms": 572
      }
     }
    },
    {
     "caller": "college fest on 5th March",
     "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
-    "first_sentence_ms": 525,
-    "total_ms": 525,
+    "first_sentence_ms": 837,
+    "total_ms": 837,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 426,
-     "llm_done_ms": 434,
-     "server_ms": 435
+     "llm_first_token_ms": 761,
+     "llm_done_ms": 769,
+     "server_ms": 771
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 6,
      "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
      "done": false,
@@ -1841,27 +1797,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 426,
-      "llm_done_ms": 434,
-      "server_ms": 435
+      "llm_first_token_ms": 761,
+      "llm_done_ms": 769,
+      "server_ms": 771
      }
     }
    },
    {
     "caller": "Champion 2027",
     "reply": "Do you have a rough budget in mind? It's okay if not.",
-    "first_sentence_ms": 2377,
-    "total_ms": 2380,
+    "first_sentence_ms": 879,
+    "total_ms": 879,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 2295,
-     "llm_done_ms": 2303,
-     "server_ms": 2305
+     "llm_first_token_ms": 790,
+     "llm_done_ms": 796,
+     "server_ms": 798
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 7,
      "reply": "Do you have a rough budget in mind? It's okay if not.",
      "done": false,
@@ -1883,27 +1839,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 2295,
-      "llm_done_ms": 2303,
-      "server_ms": 2305
+      "llm_first_token_ms": 790,
+      "llm_done_ms": 796,
+      "server_ms": 798
      }
     }
    },
    {
     "caller": "1000 rupees total",
     "reply": "Let me read that back. Name: Neha; Phone: nine nine eight eight seven, seven six six five five; Product type: trophies; Quantity: 50; Event / deadline: college fest on 5th March; Engraving / custom text: Champion 2027; Budget: 1000 rupees total. Is everything correct?",
-    "first_sentence_ms": 553,
-    "total_ms": 553,
+    "first_sentence_ms": 866,
+    "total_ms": 866,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 472,
-     "llm_done_ms": 479,
-     "server_ms": 481
+     "llm_first_token_ms": 777,
+     "llm_done_ms": 784,
+     "server_ms": 786
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 8,
      "reply": "Let me read that back. Name: Neha; Phone: nine nine eight eight seven, seven six six five five; Product type: trophies; Quantity: 50; Event / deadline: college fest on 5th March; Engraving / custom text: Champion 2027; Budget: 1000 rupees total. Is everything correct?",
      "done": false,
@@ -1926,27 +1882,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 472,
-      "llm_done_ms": 479,
-      "server_ms": 481
+      "llm_first_token_ms": 777,
+      "llm_done_ms": 784,
+      "server_ms": 786
      }
     }
    },
    {
     "caller": "No wait, make it 70 trophies",
     "reply": "Let me read that back. Name: Neha; Phone: nine nine eight eight seven, seven six six five five; Product type: trophies; Quantity: 70; Event / deadline: college fest on 5th March; Engraving / custom text: Champion 2027; Budget: 1000 rupees total. Is everything correct?",
-    "first_sentence_ms": 901,
-    "total_ms": 902,
+    "first_sentence_ms": 1240,
+    "total_ms": 1241,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 825,
-     "llm_done_ms": 830,
-     "server_ms": 833
+     "llm_first_token_ms": 1167,
+     "llm_done_ms": 1168,
+     "server_ms": 1170
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 9,
      "reply": "Let me read that back. Name: Neha; Phone: nine nine eight eight seven, seven six six five five; Product type: trophies; Quantity: 70; Event / deadline: college fest on 5th March; Engraving / custom text: Champion 2027; Budget: 1000 rupees total. Is everything correct?",
      "done": false,
@@ -1969,27 +1925,25 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 825,
-      "llm_done_ms": 830,
-      "server_ms": 833
+      "llm_first_token_ms": 1167,
+      "llm_done_ms": 1168,
+      "server_ms": 1170
      }
     }
    },
    {
     "caller": "Yes, now it's correct",
     "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
-    "first_sentence_ms": 608,
-    "total_ms": 608,
+    "first_sentence_ms": 90,
+    "total_ms": 90,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 525,
-     "llm_done_ms": 532,
-     "server_ms": 540
+     "server_ms": 21
     },
     "final": {
      "type": "done",
-     "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+     "call_id": "8492b49775dc40e2927a4e2f931a6d81",
      "turn_seq": 10,
      "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
      "done": true,
@@ -2008,24 +1962,22 @@
      ],
      "callback_mode": false,
      "lead": {
-      "id": 5,
+      "id": 6,
       "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Neha%0APhone%3A%2099887%2076655%0AProduct%20type%3A%20trophies%0AQuantity%3A%2070%0AEvent%20/%20deadline%3A%20college%20fest%20on%205th%20March%0AEngraving%20/%20custom%20text%3A%20Champion%202027%0ABudget%3A%201000%20rupees%20total",
       "lead_type": "enquiry"
      },
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 525,
-      "llm_done_ms": 532,
-      "server_ms": 540
+      "server_ms": 21
      }
     }
    }
   ],
   "final": {
    "type": "done",
-   "call_id": "ea6bec61652647ccb03a53a2ae5d1eed",
+   "call_id": "8492b49775dc40e2927a4e2f931a6d81",
    "turn_seq": 10,
    "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
    "done": true,
@@ -2044,17 +1996,15 @@
    ],
    "callback_mode": false,
    "lead": {
-    "id": 5,
+    "id": 6,
     "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Neha%0APhone%3A%2099887%2076655%0AProduct%20type%3A%20trophies%0AQuantity%3A%2070%0AEvent%20/%20deadline%3A%20college%20fest%20on%205th%20March%0AEngraving%20/%20custom%20text%3A%20Champion%202027%0ABudget%3A%201000%20rupees%20total",
     "lead_type": "enquiry"
    },
    "end_silence_ms": null,
    "timing": {
-    "kind": "llm",
+    "kind": "fixed",
     "stt_ms": null,
-    "llm_first_token_ms": 525,
-    "llm_done_ms": 532,
-    "server_ms": 540
+    "server_ms": 21
    }
   },
   "checks": {
@@ -2068,25 +2018,25 @@
  },
  {
   "name": "off_topic",
-  "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+  "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
   "turns": [
    {
     "caller": "Hello, what is the price of one trophy?",
-    "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. May I know your name please?",
-    "first_sentence_ms": 1313,
-    "total_ms": 1860,
+    "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. May I have your name, please?",
+    "first_sentence_ms": 571,
+    "total_ms": 647,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1184,
-     "llm_done_ms": 1791,
-     "server_ms": 1792
+     "llm_first_token_ms": 485,
+     "llm_done_ms": 585,
+     "server_ms": 586
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 1,
-     "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. May I know your name please?",
+     "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. May I have your name, please?",
      "done": false,
      "fields": {},
      "progress": [
@@ -2099,27 +2049,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1184,
-      "llm_done_ms": 1791,
-      "server_ms": 1792
+      "llm_first_token_ms": 485,
+      "llm_done_ms": 585,
+      "server_ms": 586
      }
     }
    },
    {
     "caller": "Okay. My name is Karan",
     "reply": "What is your phone number? Please say it digit by digit.",
-    "first_sentence_ms": 1127,
-    "total_ms": 1128,
+    "first_sentence_ms": 5355,
+    "total_ms": 5355,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1039,
-     "llm_done_ms": 1046,
-     "server_ms": 1048
+     "llm_first_token_ms": 5277,
+     "llm_done_ms": 5282,
+     "server_ms": 5283
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 2,
      "reply": "What is your phone number? Please say it digit by digit.",
      "done": false,
@@ -2136,27 +2086,27 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1039,
-      "llm_done_ms": 1046,
-      "server_ms": 1048
+      "llm_first_token_ms": 5277,
+      "llm_done_ms": 5282,
+      "server_ms": 5283
      }
     }
    },
    {
     "caller": "9876501234",
     "reply": "I have your number as nine eight seven six five, zero one two three four. Is that correct?",
-    "first_sentence_ms": 858,
-    "total_ms": 858,
+    "first_sentence_ms": 11143,
+    "total_ms": 11144,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 780,
-     "llm_done_ms": 787,
-     "server_ms": 789
+     "llm_first_token_ms": 11063,
+     "llm_done_ms": 11070,
+     "server_ms": 11071
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 3,
      "reply": "I have your number as nine eight seven six five, zero one two three four. Is that correct?",
      "done": false,
@@ -2174,76 +2124,70 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 780,
-      "llm_done_ms": 787,
-      "server_ms": 789
+      "llm_first_token_ms": 11063,
+      "llm_done_ms": 11070,
+      "server_ms": 11071
      }
     }
    },
    {
     "caller": "yes",
-    "reply": "How many pieces do you need?",
-    "first_sentence_ms": 7158,
-    "total_ms": 7158,
+    "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
+    "first_sentence_ms": 101,
+    "total_ms": 101,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 7073,
-     "llm_done_ms": 7080,
-     "server_ms": 7081
+     "server_ms": 1
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 4,
-     "reply": "How many pieces do you need?",
+     "reply": "Which product do you need: trophy, medal, memento, shield or something else?",
      "done": false,
      "fields": {
       "name": "Karan",
-      "phone": "98765 01234",
-      "product": "trophy"
+      "phone": "98765 01234"
      },
      "progress": [
-      3,
+      2,
       7
      ],
      "callback_mode": false,
      "lead": null,
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 7073,
-      "llm_done_ms": 7080,
-      "server_ms": 7081
+      "server_ms": 1
      }
     }
    },
    {
     "caller": "Can you deliver by tomorrow? Any discount?",
-    "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. How many pieces do you need?",
-    "first_sentence_ms": 1448,
-    "total_ms": 1539,
+    "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. Which product do you need?",
+    "first_sentence_ms": 8092,
+    "total_ms": 8158,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1355,
-     "llm_done_ms": 1461,
-     "server_ms": 1462
+     "llm_first_token_ms": 7957,
+     "llm_done_ms": 8033,
+     "server_ms": 8034
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 5,
-     "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. How many pieces do you need?",
+     "reply": "Prices, discounts and delivery dates will be confirmed by our team when they call you back. Which product do you need?",
      "done": false,
      "fields": {
       "name": "Karan",
-      "phone": "98765 01234",
-      "product": "trophy"
+      "phone": "98765 01234"
      },
      "progress": [
-      3,
+      2,
       7
      ],
      "callback_mode": false,
@@ -2252,37 +2196,36 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1355,
-      "llm_done_ms": 1461,
-      "server_ms": 1462
+      "llm_first_token_ms": 7957,
+      "llm_done_ms": 8033,
+      "server_ms": 8034
      }
     }
    },
    {
     "caller": "What's the weather in Delhi?",
-    "reply": "I can only help you with enquiries for trophies, medals, mementos, shields and plaques. How many pieces do you need?",
-    "first_sentence_ms": 1377,
-    "total_ms": 1389,
+    "reply": "I can only help you with enquiries for Delta Trophies. Which product would you like to order?",
+    "first_sentence_ms": 9438,
+    "total_ms": 9454,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1202,
-     "llm_done_ms": 1317,
-     "server_ms": 1318
+     "llm_first_token_ms": 9224,
+     "llm_done_ms": 9325,
+     "server_ms": 9326
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 6,
-     "reply": "I can only help you with enquiries for trophies, medals, mementos, shields and plaques. How many pieces do you need?",
+     "reply": "I can only help you with enquiries for Delta Trophies. Which product would you like to order?",
      "done": false,
      "fields": {
       "name": "Karan",
-      "phone": "98765 01234",
-      "product": "trophy"
+      "phone": "98765 01234"
      },
      "progress": [
-      3,
+      2,
       7
      ],
      "callback_mode": false,
@@ -2291,34 +2234,34 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1202,
-      "llm_done_ms": 1317,
-      "server_ms": 1318
+      "llm_first_token_ms": 9224,
+      "llm_done_ms": 9325,
+      "server_ms": 9326
      }
     }
    },
    {
     "caller": "Fine. I want mementos",
     "reply": "How many pieces do you need?",
-    "first_sentence_ms": 965,
-    "total_ms": 965,
+    "first_sentence_ms": 5149,
+    "total_ms": 5149,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 885,
-     "llm_done_ms": 891,
-     "server_ms": 893
+     "llm_first_token_ms": 5072,
+     "llm_done_ms": 5079,
+     "server_ms": 5080
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 7,
      "reply": "How many pieces do you need?",
      "done": false,
      "fields": {
       "name": "Karan",
       "phone": "98765 01234",
-      "product": "memento"
+      "product": "mementos"
      },
      "progress": [
       3,
@@ -2330,34 +2273,34 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 885,
-      "llm_done_ms": 891,
-      "server_ms": 893
+      "llm_first_token_ms": 5072,
+      "llm_done_ms": 5079,
+      "server_ms": 5080
      }
     }
    },
    {
     "caller": "15",
     "reply": "What is the event, and by which date do you need them?",
-    "first_sentence_ms": 3177,
-    "total_ms": 3178,
+    "first_sentence_ms": 568,
+    "total_ms": 571,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 3097,
-     "llm_done_ms": 3102,
-     "server_ms": 3103
+     "llm_first_token_ms": 492,
+     "llm_done_ms": 498,
+     "server_ms": 500
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 8,
      "reply": "What is the event, and by which date do you need them?",
      "done": false,
      "fields": {
       "name": "Karan",
       "phone": "98765 01234",
-      "product": "memento",
+      "product": "mementos",
       "quantity": "15"
      },
      "progress": [
@@ -2370,34 +2313,34 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 3097,
-      "llm_done_ms": 3102,
-      "server_ms": 3103
+      "llm_first_token_ms": 492,
+      "llm_done_ms": 498,
+      "server_ms": 500
      }
     }
    },
    {
     "caller": "office farewell on 30th",
     "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
-    "first_sentence_ms": 690,
-    "total_ms": 690,
+    "first_sentence_ms": 497,
+    "total_ms": 499,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 611,
-     "llm_done_ms": 619,
-     "server_ms": 621
+     "llm_first_token_ms": 412,
+     "llm_done_ms": 422,
+     "server_ms": 425
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 9,
      "reply": "Would you like any engraving or custom text? It's fine if you haven't decided.",
      "done": false,
      "fields": {
       "name": "Karan",
       "phone": "98765 01234",
-      "product": "memento",
+      "product": "mementos",
       "quantity": "15",
       "deadline": "office farewell on 30th"
      },
@@ -2411,37 +2354,37 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 611,
-      "llm_done_ms": 619,
-      "server_ms": 621
+      "llm_first_token_ms": 412,
+      "llm_done_ms": 422,
+      "server_ms": 425
      }
     }
    },
    {
     "caller": "Thank you Arjun",
     "reply": "Do you have a rough budget in mind? It's okay if not.",
-    "first_sentence_ms": 1037,
-    "total_ms": 1039,
+    "first_sentence_ms": 1474,
+    "total_ms": 1474,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 961,
-     "llm_done_ms": 965,
-     "server_ms": 966
+     "llm_first_token_ms": 1397,
+     "llm_done_ms": 1402,
+     "server_ms": 1404
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 10,
      "reply": "Do you have a rough budget in mind? It's okay if not.",
      "done": false,
      "fields": {
       "name": "Karan",
       "phone": "98765 01234",
-      "product": "memento",
+      "product": "mementos",
       "quantity": "15",
       "deadline": "office farewell on 30th",
-      "engraving": "not specified"
+      "engraving": "Thank you Arjun"
      },
      "progress": [
       6,
@@ -2453,37 +2396,37 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 961,
-      "llm_done_ms": 965,
-      "server_ms": 966
+      "llm_first_token_ms": 1397,
+      "llm_done_ms": 1402,
+      "server_ms": 1404
      }
     }
    },
    {
     "caller": "no budget idea",
-    "reply": "Let me read that back. Name: Karan; Phone: nine eight seven six five, zero one two three four; Product type: memento; Quantity: 15; Event / deadline: office farewell on 30th; Engraving / custom text: not specified; Budget: not specified. Is everything correct?",
-    "first_sentence_ms": 1726,
-    "total_ms": 1726,
+    "reply": "Let me read that back. Name: Karan; Phone: nine eight seven six five, zero one two three four; Product type: mementos; Quantity: 15; Event / deadline: office farewell on 30th; Engraving / custom text: Thank you Arjun; Budget: not specified. Is everything correct?",
+    "first_sentence_ms": 1324,
+    "total_ms": 1324,
     "server": {
      "kind": "llm",
      "stt_ms": null,
-     "llm_first_token_ms": 1645,
-     "llm_done_ms": 1653,
-     "server_ms": 1654
+     "llm_first_token_ms": 1254,
+     "llm_done_ms": 1260,
+     "server_ms": 1262
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 11,
-     "reply": "Let me read that back. Name: Karan; Phone: nine eight seven six five, zero one two three four; Product type: memento; Quantity: 15; Event / deadline: office farewell on 30th; Engraving / custom text: not specified; Budget: not specified. Is everything correct?",
+     "reply": "Let me read that back. Name: Karan; Phone: nine eight seven six five, zero one two three four; Product type: mementos; Quantity: 15; Event / deadline: office farewell on 30th; Engraving / custom text: Thank you Arjun; Budget: not specified. Is everything correct?",
      "done": false,
      "fields": {
       "name": "Karan",
       "phone": "98765 01234",
-      "product": "memento",
+      "product": "mementos",
       "quantity": "15",
       "deadline": "office farewell on 30th",
-      "engraving": "not specified",
+      "engraving": "Thank you Arjun",
       "budget": "not specified"
      },
      "progress": [
@@ -2496,37 +2439,35 @@
      "timing": {
       "kind": "llm",
       "stt_ms": null,
-      "llm_first_token_ms": 1645,
-      "llm_done_ms": 1653,
-      "server_ms": 1654
+      "llm_first_token_ms": 1254,
+      "llm_done_ms": 1260,
+      "server_ms": 1262
      }
     }
    },
    {
     "caller": "yes",
     "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
-    "first_sentence_ms": 2278,
-    "total_ms": 2279,
+    "first_sentence_ms": 85,
+    "total_ms": 85,
     "server": {
-     "kind": "llm",
+     "kind": "fixed",
      "stt_ms": null,
-     "llm_first_token_ms": 2192,
-     "llm_done_ms": 2197,
-     "server_ms": 2205
+     "server_ms": 10
     },
     "final": {
      "type": "done",
-     "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+     "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
      "turn_seq": 12,
      "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
      "done": true,
      "fields": {
       "name": "Karan",
       "phone": "98765 01234",
-      "product": "memento",
+      "product": "mementos",
       "quantity": "15",
       "deadline": "office farewell on 30th",
-      "engraving": "not specified",
+      "engraving": "Thank you Arjun",
       "budget": "not specified"
      },
      "progress": [
@@ -2535,34 +2476,32 @@
      ],
      "callback_mode": false,
      "lead": {
-      "id": 6,
-      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Karan%0APhone%3A%2098765%2001234%0AProduct%20type%3A%20memento%0AQuantity%3A%2015%0AEvent%20/%20deadline%3A%20office%20farewell%20on%2030th%0AEngraving%20/%20custom%20text%3A%20not%20specified%0ABudget%3A%20not%20specified",
+      "id": 7,
+      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Karan%0APhone%3A%2098765%2001234%0AProduct%20type%3A%20mementos%0AQuantity%3A%2015%0AEvent%20/%20deadline%3A%20office%20farewell%20on%2030th%0AEngraving%20/%20custom%20text%3A%20Thank%20you%20Arjun%0ABudget%3A%20not%20specified",
       "lead_type": "enquiry"
      },
      "end_silence_ms": null,
      "timing": {
-      "kind": "llm",
+      "kind": "fixed",
       "stt_ms": null,
-      "llm_first_token_ms": 2192,
-      "llm_done_ms": 2197,
-      "server_ms": 2205
+      "server_ms": 10
      }
     }
    }
   ],
   "final": {
    "type": "done",
-   "call_id": "da250f8ca6934d7197e5240cbd0b23b3",
+   "call_id": "f3aa967cdbba4fc99f6a726bc641f636",
    "turn_seq": 12,
    "reply": "Thank you! Our team will call you soon with the quote. Goodbye!",
    "done": true,
    "fields": {
     "name": "Karan",
     "phone": "98765 01234",
-    "product": "memento",
+    "product": "mementos",
     "quantity": "15",
     "deadline": "office farewell on 30th",
-    "engraving": "not specified",
+    "engraving": "Thank you Arjun",
     "budget": "not specified"
    },
    "progress": [
@@ -2571,17 +2510,15 @@
    ],
    "callback_mode": false,
    "lead": {
-    "id": 6,
-    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Karan%0APhone%3A%2098765%2001234%0AProduct%20type%3A%20memento%0AQuantity%3A%2015%0AEvent%20/%20deadline%3A%20office%20farewell%20on%2030th%0AEngraving%20/%20custom%20text%3A%20not%20specified%0ABudget%3A%20not%20specified",
+    "id": 7,
+    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Karan%0APhone%3A%2098765%2001234%0AProduct%20type%3A%20mementos%0AQuantity%3A%2015%0AEvent%20/%20deadline%3A%20office%20farewell%20on%2030th%0AEngraving%20/%20custom%20text%3A%20Thank%20you%20Arjun%0ABudget%3A%20not%20specified",
     "lead_type": "enquiry"
    },
    "end_silence_ms": null,
    "timing": {
-    "kind": "llm",
+    "kind": "fixed",
     "stt_ms": null,
-    "llm_first_token_ms": 2192,
-    "llm_done_ms": 2197,
-    "server_ms": 2205
+    "server_ms": 10
    }
   },
   "checks": {

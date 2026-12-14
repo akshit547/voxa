@@ -163,15 +163,19 @@ Copy [`.env.example`](.env.example) to `.env`. `.env` is git-ignored, and keys a
 5. Shorter system prompt, only the last 6 turns of history, at most 1024 output tokens.
 6. Database writes moved to a background thread. One quick retry on Gemini `503`.
 7. Thinking tokens are recorded: the model reported **none**, so "minimal thinking" (a tempting guess) was ruled out by data and left off.
+8. A short clear "yes" right after a read-back (phone or summary) is **handled in code with no Gemini call**: the next question, or saving the lead. This came from the test runs, where the model kept skipping the product question after the phone read-back. It fixes the order and removes a Gemini round trip from two turns of every call.
 
 **Text path** (no speech-to-text): time to the first sentence of the reply, measured by the script:
 
-| | Before (18 turns) | After (57 turns, 6 conversations) |
+| | Before (18 turns) | After (final version, 57 turns, 6 conversations) |
 |---|---|---|
-| Median | 2150 ms | **1377 ms** |
-| 90th percentile | 7939 ms | **4271 ms** |
-| Gemini errors | 3 | **0** |
+| Median | 2150 ms | **648 ms** |
+| 90th percentile | 7939 ms | 6631 ms |
+| Worst turn | 8491 ms | 12484 ms |
+| Gemini errors (503/429) | 3 | **0** |
 | Scripted conversations passing | 0 / 2 | **6 / 6** |
+
+In the final version, 12 of the 57 turns were confirmations answered by code (median **79 ms**). The 45 turns that needed Gemini had a median of 866 ms but a 90th percentile of 7.7 s. An earlier run of nearly the same code had a 90th percentile of 4.3 s. That spread is Gemini free-tier variance, which is why the slowest turns didn't improve the way the median did.
 
 **Voice path after the changes**, 8 turns with synthesized speech through `/enquiry/turn`:
 
