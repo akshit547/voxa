@@ -50,7 +50,6 @@ class Limiter:
 
 per_minute = Limiter(RATE_LIMIT_PER_MIN, 60, "Too many requests from your connection. Please wait a minute and try again.")
 calls_per_day = Limiter(CALLS_PER_IP_PER_DAY, 24 * 3600, "Daily call limit reached for this connection. Please try again tomorrow.")
-_hits = per_minute.hits  # kept for tests that reset the limiter
 
 
 def rate_limit(request: Request):
