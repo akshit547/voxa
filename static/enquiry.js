@@ -6,7 +6,7 @@
 //             and each sentence is spoken as soon as it arrives -> repeat.
 //
 // Uses helpers from index.html: $, esc, addMsg, showError, clearError, api,
-// postJSON, toWav, startRecording, getStream, sleep, applyVoice, ensureAwake.
+// postJSON, toWav, startRecording, getStream, sleep, applyVoice, isDevanagari, ensureAwake.
 // ---------------------------------------------------------------------------
 (() => {
   // Voice activity detection (VAD) settings. Levels are RMS loudness (0..1).
@@ -122,7 +122,7 @@
   }
 
   function pickAck() {
-    const lang = isHindi(call.lastReply) ? 'hi' : 'en';
+    const lang = isDevanagari(call.lastReply) ? 'hi' : 'en';
     const list = call.config?.acknowledgements?.[lang] || ['…'];
     return list[Math.floor(Math.random() * list.length)];
   }
@@ -285,7 +285,6 @@
     en: 'Sorry, I lost the connection. Could you say that again?',
     hi: 'माफ़ कीजिए, कनेक्शन टूट गया। क्या आप दोबारा बोल सकते हैं?',
   };
-  const isHindi = (text) => /[ऀ-ॿ]/.test(text || '');
   const fixedReply = (text, final = null) => Object.assign(newReply({}, false), {sentences: [text], ended: true, final});
 
   // Starting a call is the first request after a cold start: retry once if the server was asleep.
@@ -347,7 +346,7 @@
         setState('error');
         showError(err.message);
         if ([404, 409, 429].includes(err.status) || ++call.netErrors >= 3) break;  // can't continue
-        reply = fixedReply(OFFLINE[isHindi(call.lastReply) ? 'hi' : 'en']);
+        reply = fixedReply(OFFLINE[isDevanagari(call.lastReply) ? 'hi' : 'en']);
         continue;
       }
       call.netErrors = 0;

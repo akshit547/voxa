@@ -404,14 +404,17 @@ function findVoice(prefix) {
   return voices.find(v => v.lang.replace('_', '-').toLowerCase().startsWith(prefix));
 }
 
+const isDevanagari = (text) => /[\u0900-\u097F]/.test(text || '');  // Hindi script
+const isGurmukhi = (text) => /[\u0A00-\u0A7F]/.test(text || '');    // Punjabi script
+
 // Pick a voice by script: Gurmukhi -> Punjabi, Devanagari -> Hindi,
 // Latin -> Indian English if installed, else a Hindi voice (reads English fine).
 function applyVoice(utter, text) {
-  const voice = (/[\u0A00-\u0A7F]/.test(text) && findVoice('pa'))
-    || (/[\u0900-\u097F]/.test(text) && findVoice('hi'))
+  const voice = (isGurmukhi(text) && findVoice('pa'))
+    || (isDevanagari(text) && findVoice('hi'))
     || findVoice('en-in') || findVoice('hi-in');
   if (voice) { utter.voice = voice; utter.lang = voice.lang; }
-  else if (/[\u0900-\u097F]/.test(text)) utter.lang = 'hi-IN';  // let the browser find one
+  else if (isDevanagari(text)) utter.lang = 'hi-IN';  // let the browser find one
 }
 
 function speak(text) {
