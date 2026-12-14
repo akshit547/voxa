@@ -1,0 +1,2 @@
+# Only for tests and scripts/run_conversations.py (not needed to run the app)
+httpx>=0.27

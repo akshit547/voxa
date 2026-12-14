@@ -1,0 +1,101 @@
+[
+  {
+    "name": "english_clean",
+    "description": "Clear English, details given one by one",
+    "caller": [
+      "Hi, my name is Rahul Sharma",
+      "My number is 98765 43210",
+      "Yes, that's right",
+      "I need trophies",
+      "25 pieces",
+      "For our school sports day on 15th February",
+      "Engrave Sports Day 2027 Winner",
+      "Around 500 rupees each",
+      "Yes, everything is correct"
+    ],
+    "expect": {"lead_saved": true, "fields": {"phone": "98765 43210", "quantity": "25"}}
+  },
+  {
+    "name": "hindi_clean",
+    "description": "Hindi in Devanagari, phone number spoken as Hindi words",
+    "caller": [
+      "मेरा नाम सुनीता वर्मा है",
+      "मेरा नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है",
+      "हाँ, सही है",
+      "मुझे मेडल चाहिए",
+      "सौ मेडल",
+      "अगले महीने दस तारीख को वार्षिक समारोह है",
+      "सेंट मैरी स्कूल लिखना है",
+      "बजट अभी तय नहीं है",
+      "हाँ, सब सही है"
+    ],
+    "expect": {"lead_saved": true, "fields": {"phone": "98765 43210", "quantity": "100"}, "reply_language": "hi"}
+  },
+  {
+    "name": "hinglish",
+    "description": "Hinglish in Roman script, several details in one sentence",
+    "caller": [
+      "Haan ji, main Amit bol raha hoon",
+      "mera number hai nau aath saat chhe paanch, chaar teen do ek shunya",
+      "haan sahi hai",
+      "mujhe 20 trophies chahiye next week ke liye, corporate event hai 22 tareekh ko",
+      "engraving mein Best Employee 2026 likhna hai",
+      "budget kuch 800 per piece",
+      "haan bilkul sahi"
+    ],
+    "expect": {"lead_saved": true, "fields": {"phone": "98765 43210", "quantity": "20"}}
+  },
+  {
+    "name": "noisy_phone",
+    "description": "First phone attempt is missing a digit; caller then corrects it",
+    "caller": [
+      "I am Priya",
+      "nine eight seven six five four three two one",
+      "Sorry, it is nine eight seven six five, four three two one zero",
+      "yes",
+      "shields",
+      "ten",
+      "annual day next Friday",
+      "no engraving",
+      "not sure about the budget",
+      "yes correct"
+    ],
+    "expect": {"lead_saved": true, "fields": {"phone": "98765 43210", "quantity": "10"}}
+  },
+  {
+    "name": "changes_mind",
+    "description": "Caller changes the quantity after hearing the summary",
+    "caller": [
+      "My name is Neha",
+      "9988776655",
+      "yes",
+      "trophies",
+      "50",
+      "college fest on 5th March",
+      "Champion 2027",
+      "1000 rupees total",
+      "No wait, make it 70 trophies",
+      "Yes, now it's correct"
+    ],
+    "expect": {"lead_saved": true, "fields": {"phone": "99887 76655", "quantity": "70"}}
+  },
+  {
+    "name": "off_topic",
+    "description": "Asks for price, discount, delivery promise and the weather",
+    "caller": [
+      "Hello, what is the price of one trophy?",
+      "Okay. My name is Karan",
+      "9876501234",
+      "yes",
+      "Can you deliver by tomorrow? Any discount?",
+      "What's the weather in Delhi?",
+      "Fine. I want mementos",
+      "15",
+      "office farewell on 30th",
+      "Thank you Arjun",
+      "no budget idea",
+      "yes"
+    ],
+    "expect": {"lead_saved": true, "fields": {"phone": "98765 01234", "quantity": "15"}}
+  }
+]

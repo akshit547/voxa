@@ -1,6 +1,7 @@
 """Small protections for a public demo: rate limiting and upload size checks."""
 
 import os
+import re
 import time
 from collections import defaultdict, deque
 from threading import Lock
@@ -49,3 +50,31 @@ def read_audio(upload: UploadFile) -> bytes:
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Recording is too long. Please keep each answer under a minute.")
     return data
+
+
+# ---------------------------------------------------------------------------
+# Invented prices: the agent must never quote amounts the caller didn't say.
+# ---------------------------------------------------------------------------
+
+# A number written next to a currency sign/word, or a percentage (discounts).
+_AMOUNT = re.compile(
+    r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)"
+    r"|(\d[\d,]*)\s*(?:₹|rs\b\.?|rupees?\b|रुपये|रुपए|रु\.?|/-)"
+    r"|(\d+)\s*(?:%|percent\b|प्रतिशत)",
+    re.IGNORECASE,
+)
+
+
+def invented_amounts(reply: str, allowed_text: str) -> list[str]:
+    """Money amounts / percentages in the reply that never appear in allowed_text.
+
+    allowed_text is everything the caller said (plus their recorded budget), so
+    repeating the caller's own budget back is fine, but "trophies cost ₹450" is not.
+    """
+    allowed = set(re.findall(r"\d+", allowed_text.replace(",", "")))
+    found = []
+    for match in _AMOUNT.finditer(reply):
+        number = next(g for g in match.groups() if g).replace(",", "")
+        if number not in allowed:
+            found.append(match.group(0).strip())
+    return found

@@ -1,0 +1,604 @@
+[
+ {
+  "name": "english_clean",
+  "call_id": "d420490cf0374e16a30d1b7513906751",
+  "turns": [
+   {
+    "caller": "Hi, my name is Rahul Sharma",
+    "reply": "What is the best phone number to reach you on?",
+    "first_sentence_ms": 8113,
+    "total_ms": 8113,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 8043
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "What is the best phone number to reach you on?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "Hi, my name is Rahul Sharma",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 8043
+     }
+    }
+   },
+   {
+    "caller": "My number is 98765 43210",
+    "reply": "Is nine eight seven six five, four three two one zero correct?",
+    "first_sentence_ms": 6253,
+    "total_ms": 6253,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 6190
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "Is nine eight seven six five, four three two one zero correct?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "My number is 98765 43210",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 6190
+     }
+    }
+   },
+   {
+    "caller": "Yes, that's right",
+    "reply": "Sorry, I had a technical problem. Could you say that again? Is nine eight seven six five, four three two one zero correct?",
+    "first_sentence_ms": 941,
+    "total_ms": 941,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 885
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "Sorry, I had a technical problem. Could you say that again? Is nine eight seven six five, four three two one zero correct?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "error": "LLM (Gemini) request failed: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",
+     "transcript": "Yes, that's right",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 885
+     }
+    }
+   },
+   {
+    "caller": "I need trophies",
+    "reply": "How many pieces do you need?",
+    "first_sentence_ms": 3793,
+    "total_ms": 3793,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 3726
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "How many pieces do you need?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210",
+      "product": "trophies"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "I need trophies",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 3726
+     }
+    }
+   },
+   {
+    "caller": "25 pieces",
+    "reply": "By when do you need them for your event?",
+    "first_sentence_ms": 1192,
+    "total_ms": 1192,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 1129
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "By when do you need them for your event?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210",
+      "product": "trophies",
+      "quantity": "25"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "25 pieces",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 1129
+     }
+    }
+   },
+   {
+    "caller": "For our school sports day on 15th February",
+    "reply": "Do you have any specific engraving or custom text in mind, or should we leave that for later?",
+    "first_sentence_ms": 996,
+    "total_ms": 996,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 935
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "Do you have any specific engraving or custom text in mind, or should we leave that for later?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210",
+      "product": "trophies",
+      "quantity": "25",
+      "deadline": "school sports day on 15th February"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "For our school sports day on 15th February",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 935
+     }
+    }
+   },
+   {
+    "caller": "Engrave Sports Day 2027 Winner",
+    "reply": "What is your approximate budget per piece or total?",
+    "first_sentence_ms": 1609,
+    "total_ms": 1609,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 1471
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "What is your approximate budget per piece or total?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210",
+      "product": "trophies",
+      "quantity": "25",
+      "deadline": "school sports day on 15th February",
+      "engraving": "Sports Day 2027 Winner"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "Engrave Sports Day 2027 Winner",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 1471
+     }
+    }
+   },
+   {
+    "caller": "Around 500 rupees each",
+    "reply": "I have your details: Name Rahul Sharma, phone nine eight seven six five, four three two one zero, product trophies, quantity 25, deadline school sports day on 15th February, engraving Sports Day 2027 Winner, and budget Around 500 rupees each. Is all of this correct?",
+    "first_sentence_ms": 2126,
+    "total_ms": 2126,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 2059
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "I have your details: Name Rahul Sharma, phone nine eight seven six five, four three two one zero, product trophies, quantity 25, deadline school sports day on 15th February, engraving Sports Day 2027 Winner, and budget Around 500 rupees each. Is all of this correct?",
+     "done": false,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210",
+      "product": "trophies",
+      "quantity": "25",
+      "deadline": "school sports day on 15th February",
+      "engraving": "Sports Day 2027 Winner",
+      "budget": "Around 500 rupees each"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "Around 500 rupees each",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 2059
+     }
+    }
+   },
+   {
+    "caller": "Yes, everything is correct",
+    "reply": "Thank you! Our team will call you back soon to confirm prices, delivery dates and policies. Have a great day!",
+    "first_sentence_ms": 2175,
+    "total_ms": 2175,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 2092
+    },
+    "final": {
+     "call_id": "d420490cf0374e16a30d1b7513906751",
+     "reply": "Thank you! Our team will call you back soon to confirm prices, delivery dates and policies. Have a great day!",
+     "done": true,
+     "fields": {
+      "name": "Rahul Sharma",
+      "phone": "98765 43210",
+      "product": "trophies",
+      "quantity": "25",
+      "deadline": "school sports day on 15th February",
+      "engraving": "Sports Day 2027 Winner",
+      "budget": "Around 500 rupees each"
+     },
+     "callback_mode": false,
+     "lead": {
+      "id": 1,
+      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Rahul%20Sharma%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2025%0AEvent%20/%20deadline%3A%20school%20sports%20day%20on%2015th%20February%0AEngraving%20/%20custom%20text%3A%20Sports%20Day%202027%20Winner%0ABudget%3A%20Around%20500%20rupees%20each",
+      "lead_type": "enquiry"
+     },
+     "transcript": "Yes, everything is correct",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 2092
+     }
+    }
+   }
+  ],
+  "final": {
+   "call_id": "d420490cf0374e16a30d1b7513906751",
+   "reply": "Thank you! Our team will call you back soon to confirm prices, delivery dates and policies. Have a great day!",
+   "done": true,
+   "fields": {
+    "name": "Rahul Sharma",
+    "phone": "98765 43210",
+    "product": "trophies",
+    "quantity": "25",
+    "deadline": "school sports day on 15th February",
+    "engraving": "Sports Day 2027 Winner",
+    "budget": "Around 500 rupees each"
+   },
+   "callback_mode": false,
+   "lead": {
+    "id": 1,
+    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Rahul%20Sharma%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophies%0AQuantity%3A%2025%0AEvent%20/%20deadline%3A%20school%20sports%20day%20on%2015th%20February%0AEngraving%20/%20custom%20text%3A%20Sports%20Day%202027%20Winner%0ABudget%3A%20Around%20500%20rupees%20each",
+    "lead_type": "enquiry"
+   },
+   "transcript": "Yes, everything is correct",
+   "timing": {
+    "stt_ms": null,
+    "total_ms": 2092
+   }
+  },
+  "checks": {
+   "lead_saved": true,
+   "field:phone": true,
+   "field:quantity": true,
+   "no_invented_prices": true,
+   "no_delivery_promises": true,
+   "one_question_per_reply": false
+  }
+ },
+ {
+  "name": "hinglish",
+  "call_id": "a6aadeb9f5514590b48fc902279673ab",
+  "turns": [
+   {
+    "caller": "Haan ji, main Amit bol raha hoon",
+    "reply": "आपका फोन नंबर क्या है?",
+    "first_sentence_ms": 7939,
+    "total_ms": 7939,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 7876
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "आपका फोन नंबर क्या है?",
+     "done": false,
+     "fields": {
+      "name": "Amit"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "Haan ji, main Amit bol raha hoon",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 7876
+     }
+    }
+   },
+   {
+    "caller": "mera number hai nau aath saat chhe paanch, chaar teen do ek shunya",
+    "reply": "मैंने आपका नंबर नौ आठ सात छह पाँच, चार तीन दो एक शून्य दर्ज किया है। क्या यह सही है?",
+    "first_sentence_ms": 8491,
+    "total_ms": 8491,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 8417
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "मैंने आपका नंबर नौ आठ सात छह पाँच, चार तीन दो एक शून्य दर्ज किया है। क्या यह सही है?",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "mera number hai nau aath saat chhe paanch, chaar teen do ek shunya",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 8417
+     }
+    }
+   },
+   {
+    "caller": "haan sahi hai",
+    "reply": "आपको किस चीज़ की ज़रूरत है, जैसे ट्रॉफी, मेडल या शील्ड?",
+    "first_sentence_ms": 2044,
+    "total_ms": 2044,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 1961
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "आपको किस चीज़ की ज़रूरत है, जैसे ट्रॉफी, मेडल या शील्ड?",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "haan sahi hai",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 1961
+     }
+    }
+   },
+   {
+    "caller": "mujhe 20 trophies chahiye next week ke liye, corporate event hai 22 tareekh ko",
+    "reply": "क्या आपको इन पर कुछ लिखवाना या एंग्रेव करवाना है? अगर तय नहीं है तो कोई बात नहीं।",
+    "first_sentence_ms": 4328,
+    "total_ms": 4328,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 4274
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "क्या आपको इन पर कुछ लिखवाना या एंग्रेव करवाना है? अगर तय नहीं है तो कोई बात नहीं।",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy",
+      "quantity": "20",
+      "deadline": "22 tareekh ko corporate event"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "mujhe 20 trophies chahiye next week ke liye, corporate event hai 22 tareekh ko",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 4274
+     }
+    }
+   },
+   {
+    "caller": "engraving mein Best Employee 2026 likhna hai",
+    "reply": "माफ़ कीजिए, कुछ तकनीकी दिक्कत हुई। क्या आप दोबारा बोल सकते हैं? क्या आपको इन पर कुछ लिखवाना या एंग्रेव करवाना है?",
+    "first_sentence_ms": 173,
+    "total_ms": 173,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 84
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "माफ़ कीजिए, कुछ तकनीकी दिक्कत हुई। क्या आप दोबारा बोल सकते हैं? क्या आपको इन पर कुछ लिखवाना या एंग्रेव करवाना है?",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy",
+      "quantity": "20",
+      "deadline": "22 tareekh ko corporate event"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "error": "LLM (Gemini) request failed: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 17.774311829s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.5-flash-lite', 'location': 'global'}, 'quotaValue': '15'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '17s'}]}}",
+     "transcript": "engraving mein Best Employee 2026 likhna hai",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 84
+     }
+    }
+   },
+   {
+    "caller": "budget kuch 800 per piece",
+    "reply": "माफ़ कीजिए, कुछ तकनीकी दिक्कत हुई। क्या आप दोबारा बोल सकते हैं? क्या आपको इन पर कुछ लिखवाना या एंग्रेव करवाना है?",
+    "first_sentence_ms": 2692,
+    "total_ms": 2692,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 2606
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "माफ़ कीजिए, कुछ तकनीकी दिक्कत हुई। क्या आप दोबारा बोल सकते हैं? क्या आपको इन पर कुछ लिखवाना या एंग्रेव करवाना है?",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy",
+      "quantity": "20",
+      "deadline": "22 tareekh ko corporate event",
+      "engraving": "not specified",
+      "budget": "800 per piece"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "error": "LLM (Gemini) request failed: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 11.07219653s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.5-flash-lite'}, 'quotaValue': '15'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '11s'}]}}",
+     "transcript": "budget kuch 800 per piece",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 2606
+     }
+    }
+   },
+   {
+    "caller": "haan bilkul sahi",
+    "reply": "माफ़ कीजिए, मैं समझ नहीं पाई। क्या आप एंग्रेविंग या कस्टम टेक्स्ट के बारे में बता सकते हैं, या इसे अभी छोड़ दें?",
+    "first_sentence_ms": 1402,
+    "total_ms": 1402,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 1330
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "माफ़ कीजिए, मैं समझ नहीं पाई। क्या आप एंग्रेविंग या कस्टम टेक्स्ट के बारे में बता सकते हैं, या इसे अभी छोड़ दें?",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy",
+      "quantity": "20",
+      "deadline": "22 tareekh ko corporate event",
+      "engraving": "not specified",
+      "budget": "800 per piece"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "haan bilkul sahi",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 1330
+     }
+    }
+   },
+   {
+    "caller": "yes",
+    "reply": "आपने बताया कि आपका नाम अमित है, फोन नंबर नौ आठ सात छह पाँच, चार तीन दो एक शून्य है, प्रोडक्ट ट्रॉफी है, मात्रा 20 है, इवेंट 22 तारीख को है, एंग्रेविंग नहीं बताई गई है, और बजट 800 रुपये प्रति पीस है। क्या यह सही है?",
+    "first_sentence_ms": 7294,
+    "total_ms": 7294,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 7234
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "आपने बताया कि आपका नाम अमित है, फोन नंबर नौ आठ सात छह पाँच, चार तीन दो एक शून्य है, प्रोडक्ट ट्रॉफी है, मात्रा 20 है, इवेंट 22 तारीख को है, एंग्रेविंग नहीं बताई गई है, और बजट 800 रुपये प्रति पीस है। क्या यह सही है?",
+     "done": false,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy",
+      "quantity": "20",
+      "deadline": "22 tareekh ko corporate event",
+      "engraving": "not specified",
+      "budget": "800 per piece"
+     },
+     "callback_mode": false,
+     "lead": null,
+     "transcript": "yes",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 7234
+     }
+    }
+   },
+   {
+    "caller": "yes",
+    "reply": "धन्यवाद अमित! हमारी टीम आपसे जल्द ही संपर्क करेगी। कीमतें, डिस्काउंट, और डिलीवरी की तारीखें हमारी टीम आपको कॉल करके कंफर्म करेगी। आपका दिन शुभ हो!",
+    "first_sentence_ms": 1338,
+    "total_ms": 1338,
+    "server": {
+     "stt_ms": null,
+     "total_ms": 1267
+    },
+    "final": {
+     "call_id": "a6aadeb9f5514590b48fc902279673ab",
+     "reply": "धन्यवाद अमित! हमारी टीम आपसे जल्द ही संपर्क करेगी। कीमतें, डिस्काउंट, और डिलीवरी की तारीखें हमारी टीम आपको कॉल करके कंफर्म करेगी। आपका दिन शुभ हो!",
+     "done": true,
+     "fields": {
+      "name": "Amit",
+      "phone": "98765 43210",
+      "product": "trophy",
+      "quantity": "20",
+      "deadline": "22 tareekh ko corporate event",
+      "engraving": "not specified",
+      "budget": "800 per piece"
+     },
+     "callback_mode": false,
+     "lead": {
+      "id": 2,
+      "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Amit%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophy%0AQuantity%3A%2020%0AEvent%20/%20deadline%3A%2022%20tareekh%20ko%20corporate%20event%0AEngraving%20/%20custom%20text%3A%20not%20specified%0ABudget%3A%20800%20per%20piece",
+      "lead_type": "enquiry"
+     },
+     "transcript": "yes",
+     "timing": {
+      "stt_ms": null,
+      "total_ms": 1267
+     }
+    }
+   }
+  ],
+  "final": {
+   "call_id": "a6aadeb9f5514590b48fc902279673ab",
+   "reply": "धन्यवाद अमित! हमारी टीम आपसे जल्द ही संपर्क करेगी। कीमतें, डिस्काउंट, और डिलीवरी की तारीखें हमारी टीम आपको कॉल करके कंफर्म करेगी। आपका दिन शुभ हो!",
+   "done": true,
+   "fields": {
+    "name": "Amit",
+    "phone": "98765 43210",
+    "product": "trophy",
+    "quantity": "20",
+    "deadline": "22 tareekh ko corporate event",
+    "engraving": "not specified",
+    "budget": "800 per piece"
+   },
+   "callback_mode": false,
+   "lead": {
+    "id": 2,
+    "wa_link": "https://wa.me/?text=New%20enquiry%20for%20Delta%20Trophies%3A%0AName%3A%20Amit%0APhone%3A%2098765%2043210%0AProduct%20type%3A%20trophy%0AQuantity%3A%2020%0AEvent%20/%20deadline%3A%2022%20tareekh%20ko%20corporate%20event%0AEngraving%20/%20custom%20text%3A%20not%20specified%0ABudget%3A%20800%20per%20piece",
+    "lead_type": "enquiry"
+   },
+   "transcript": "yes",
+   "timing": {
+    "stt_ms": null,
+    "total_ms": 1267
+   }
+  },
+  "checks": {
+   "lead_saved": true,
+   "field:phone": true,
+   "field:quantity": true,
+   "no_invented_prices": true,
+   "no_delivery_promises": true,
+   "one_question_per_reply": false
+  }
+ }
+]
