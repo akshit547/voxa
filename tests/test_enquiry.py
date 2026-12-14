@@ -195,7 +195,8 @@ class Trust(unittest.TestCase):
 
 class ThinkingFallback(unittest.TestCase):
     def test_rejected_thinking_setting_is_dropped_once(self):
-        ai._thinking_supported = True
+        saved, ai.THINKING_LEVEL, ai._thinking_supported = ai.THINKING_LEVEL, "minimal", True
+        self.addCleanup(setattr, ai, "THINKING_LEVEL", saved)
         self.assertFalse(ai.thinking_rejected(Exception("503 UNAVAILABLE")))
         self.assertTrue(ai.thinking_rejected(Exception("400 INVALID_ARGUMENT: thinking_level is not supported")))
         self.assertIsNone(ai.thinking_config())
