@@ -47,7 +47,7 @@ app = FastAPI(title="Voxa")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(enquiry.router)
 app.include_router(admin.router)
-storage.init()  # create the SQLite tables if they don't exist yet
+storage.init()
 
 # Every route that calls Gemini is rate limited per IP (see guards.py).
 LIMITED = [Depends(rate_limit)]
@@ -61,7 +61,6 @@ SESSIONS: dict[str, dict] = {}
 
 
 def get_session(session_id: str) -> dict:
-    """Return the session dict, creating an empty one on first use."""
     if session_id not in SESSIONS:
         SESSIONS[session_id] = {
             "history": [],    # Gemini Content objects (user/model/tool turns)
@@ -161,7 +160,6 @@ ASSISTANT_SYSTEM = (
 
 
 def run_assistant(session: dict, user_text: str) -> str:
-    """One assistant turn: Gemini + the tool loop in ai.run_tool_loop."""
     reply = run_tool_loop(
         session["history"], user_text, ASSISTANT_SYSTEM, TOOLS,
         lambda name, args: run_tool(session, name, args),

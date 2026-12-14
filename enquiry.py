@@ -265,7 +265,6 @@ def summary_text(call: dict, lang: str) -> str:
 
 
 def compose(call: dict, key: str, lang: str) -> str:
-    """Text for one of the server's own lines."""
     if key == "phone_confirm":
         call["awaiting"] = "phone"
         return phone_confirm_text(call["fields"]["phone"], lang)

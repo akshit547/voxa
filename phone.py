@@ -86,5 +86,5 @@ def read_back(digits: str, lang: str = "en") -> str:
 
 
 def display(digits: str) -> str:
-    """Human-friendly form for screens: 98765 43210."""
+    """98765 43210"""
     return f"{digits[:5]} {digits[5:]}"

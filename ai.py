@@ -91,7 +91,6 @@ def embed(texts: list[str]) -> np.ndarray:
 
 
 def gemini_call(contents, system: str, tools=None):
-    """Call Gemini with a system prompt and optional tools."""
     config = types.GenerateContentConfig(
         system_instruction=system,
         tools=tools,
@@ -147,7 +146,7 @@ def text_of(response) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Tool loop (used by Assistant mode and the Enquiry agent)
+# Tool loop (Assistant mode; the Enquiry agent has its own streaming loop in enquiry.py)
 # ---------------------------------------------------------------------------
 
 def run_tool_loop(history: list, user_text: str, system: str, tools, call_tool) -> str:
@@ -169,8 +168,7 @@ def run_tool_loop(history: list, user_text: str, system: str, tools, call_tool) 
             history.append(response.candidates[0].content)
             if not calls:
                 return text_of(response)
-            # Gemini asked for one or more tools: run them all and send every
-            # result back in a single turn, matched by name (and id when given).
+            # All tool results go back in one turn, matched by name (and id when given).
             results = [
                 types.Part.from_function_response(
                     name=c.name, id=c.id, response={"result": call_tool(c.name, c.args or {})}

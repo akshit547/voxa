@@ -63,7 +63,6 @@ def daily_call_limit(request: Request):
 
 
 def read_audio(upload: UploadFile) -> bytes:
-    """Read an uploaded recording, refusing anything unreasonably large."""
     data = upload.file.read(MAX_AUDIO_BYTES + 1)
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "Recording is too long. Please keep each answer under a minute.")
