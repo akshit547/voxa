@@ -1,7 +1,7 @@
-"""Voxa - a voice assistant web demo (FastAPI backend).
+"""App entry point: creates the FastAPI app, mounts the enquiry agent (enquiry.py) and
+/admin (admin.py), and holds /health plus the experimental modes (Assistant, Translate, Meeting).
 
-All AI work (speech-to-text, chat with tools, translation, embeddings) uses the
-Google Gemini API, which has a free tier. One key: GEMINI_API_KEY.
+Run with: uvicorn main:app --reload
 
 Endpoints:
   POST /transcribe      audio -> text (Gemini)
