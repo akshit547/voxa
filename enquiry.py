@@ -48,16 +48,16 @@ FIELDS = {field["key"]: field for field in CONFIG["fields"]}
 assert "phone" in FIELDS, "config/business.json must have a field with key 'phone'"
 
 LEAD_WEBHOOK_URL = os.getenv("LEAD_WEBHOOK_URL", "")
-ENQUIRY_MODEL = os.getenv("ENQUIRY_MODEL", ai.GEMINI_MODEL)      # can be a faster model than other modes
-HISTORY_TURNS = int(os.getenv("ENQUIRY_HISTORY_TURNS", "6"))      # caller turns of history sent to the LLM
-MAX_OUTPUT_TOKENS = 1024        # caps cost per reply (replies are 1-2 sentences anyway)
-MAX_REASKS = 2                  # unclear answers: re-ask this many times, then ask for a callback number
-MAX_SILENCES = 2                # 1st silence: "are you still there?", 2nd: end the call
-MAX_ERRORS = 3                  # technical failures in a row before ending the call
-MAX_TURNS = int(os.getenv("CALL_MAX_TURNS", "30"))               # caps cost per call
+ENQUIRY_MODEL = os.getenv("ENQUIRY_MODEL", ai.GEMINI_MODEL)  # can be a faster model than other modes
+HISTORY_TURNS = int(os.getenv("ENQUIRY_HISTORY_TURNS", "6"))  # caller turns of history sent to the LLM
+MAX_OUTPUT_TOKENS = 1024  # caps cost per reply (replies are 1-2 sentences anyway)
+MAX_REASKS = 2  # unclear answers: re-ask this many times, then ask for a callback number
+MAX_SILENCES = 2  # 1st silence: "are you still there?", 2nd: end the call
+MAX_ERRORS = 3  # technical failures in a row before ending the call
+MAX_TURNS = int(os.getenv("CALL_MAX_TURNS", "30"))  # caps cost per call
 MAX_CALL_SECONDS = int(os.getenv("CALL_MAX_MINUTES", "10")) * 60
-CALL_TTL = 60 * 60              # forget in-memory calls idle for an hour
-PHONE_SILENCE_MS = 1400         # callers pause while saying numbers: wait longer before ending their turn
+CALL_TTL = 60 * 60  # forget in-memory calls idle for an hour
+PHONE_SILENCE_MS = 1400  # callers pause while saying numbers: wait longer before ending their turn
 
 router = APIRouter(prefix="/enquiry")
 
@@ -105,14 +105,106 @@ CANNED = {
 }
 
 # Common Hindi words written in Roman letters ("mujhe 20 trophies chahiye") = Hinglish.
-HINGLISH_WORDS = {"hai", "hain", "mujhe", "mera", "meri", "mere", "chahiye", "haan", "han", "nahi", "nahin",
-                  "ji", "ke", "liye", "ka", "ki", "kya", "aur", "bhi", "hoon", "hu", "kuch", "sab", "theek",
-                  "sahi", "bilkul", "karna", "karo", "dena", "tak", "wala", "wali", "tareekh", "abhi", "kitne",
-                  "mein", "main", "likhna", "likhwana", "bol", "raha", "rahi", "hum", "humein", "aap", "apna",
-                  "naam", "number", "agle", "hafte", "tha", "thi", "lekin", "par", "toh", "to", "chahte", "chahti"}
-ENGLISH_WORDS = {"the", "is", "my", "i", "need", "want", "it", "for", "a", "an", "and", "we", "our", "you",
-                 "please", "yes", "no", "what", "how", "this", "that", "of", "on", "by", "with", "would", "like",
-                 "have", "do", "can", "am", "are", "will", "around", "about", "each", "everything", "correct"}
+HINGLISH_WORDS = {
+    "hai",
+    "hain",
+    "mujhe",
+    "mera",
+    "meri",
+    "mere",
+    "chahiye",
+    "haan",
+    "han",
+    "nahi",
+    "nahin",
+    "ji",
+    "ke",
+    "liye",
+    "ka",
+    "ki",
+    "kya",
+    "aur",
+    "bhi",
+    "hoon",
+    "hu",
+    "kuch",
+    "sab",
+    "theek",
+    "sahi",
+    "bilkul",
+    "karna",
+    "karo",
+    "dena",
+    "tak",
+    "wala",
+    "wali",
+    "tareekh",
+    "abhi",
+    "kitne",
+    "mein",
+    "main",
+    "likhna",
+    "likhwana",
+    "bol",
+    "raha",
+    "rahi",
+    "hum",
+    "humein",
+    "aap",
+    "apna",
+    "naam",
+    "number",
+    "agle",
+    "hafte",
+    "tha",
+    "thi",
+    "lekin",
+    "par",
+    "toh",
+    "to",
+    "chahte",
+    "chahti",
+}
+ENGLISH_WORDS = {
+    "the",
+    "is",
+    "my",
+    "i",
+    "need",
+    "want",
+    "it",
+    "for",
+    "a",
+    "an",
+    "and",
+    "we",
+    "our",
+    "you",
+    "please",
+    "yes",
+    "no",
+    "what",
+    "how",
+    "this",
+    "that",
+    "of",
+    "on",
+    "by",
+    "with",
+    "would",
+    "like",
+    "have",
+    "do",
+    "can",
+    "am",
+    "are",
+    "will",
+    "around",
+    "about",
+    "each",
+    "everything",
+    "correct",
+}
 
 
 def lang_of(text: str) -> str:
@@ -151,18 +243,70 @@ def pop_sentences(buffer: str) -> tuple[list[str], str]:
     streamed chunk ends right after it (don't wait for the next chunk to start speaking).
     """
     done = []
-    while (match := re.search(r"[.!?।](\s+|$)", buffer)):
-        done.append(buffer[:match.start() + 1].strip())
-        buffer = buffer[match.end():]
+    while match := re.search(r"[.!?।](\s+|$)", buffer):
+        done.append(buffer[: match.start() + 1].strip())
+        buffer = buffer[match.end() :]
     return [s for s in done if s], buffer
 
 
 # Words that count as a clear "yes" / "no" when confirming the summary.
-YES_WORDS = {"yes", "yeah", "yep", "yup", "ok", "okay", "correct", "right", "sure", "confirm", "confirmed",
-             "perfect", "fine", "haan", "han", "ha", "haa", "haanji", "hanji", "ji", "jee", "theek", "thik",
-             "sahi", "bilkul", "हाँ", "हां", "हा", "जी", "हाँजी", "हांजी", "सही", "ठीक", "बिल्कुल", "बिलकुल"}
-NO_WORDS = {"no", "not", "nope", "wrong", "change", "incorrect", "nahi", "nahin", "nai", "galat", "badlo",
-            "wait", "नहीं", "नही", "गलत", "ग़लत", "बदलो", "बदलिए"}
+YES_WORDS = {
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "ok",
+    "okay",
+    "correct",
+    "right",
+    "sure",
+    "confirm",
+    "confirmed",
+    "perfect",
+    "fine",
+    "haan",
+    "han",
+    "ha",
+    "haa",
+    "haanji",
+    "hanji",
+    "ji",
+    "jee",
+    "theek",
+    "thik",
+    "sahi",
+    "bilkul",
+    "हाँ",
+    "हां",
+    "हा",
+    "जी",
+    "हाँजी",
+    "हांजी",
+    "सही",
+    "ठीक",
+    "बिल्कुल",
+    "बिलकुल",
+}
+NO_WORDS = {
+    "no",
+    "not",
+    "nope",
+    "wrong",
+    "change",
+    "incorrect",
+    "nahi",
+    "nahin",
+    "nai",
+    "galat",
+    "badlo",
+    "wait",
+    "नहीं",
+    "नही",
+    "गलत",
+    "ग़लत",
+    "बदलो",
+    "बदलिए",
+}
 
 
 def is_clear_yes(text: str) -> bool:
@@ -188,20 +332,20 @@ def new_call() -> dict:
         "id": uuid.uuid4().hex,
         "started": time.time(),
         "lock": threading.Lock(),  # one turn at a time per call
-        "history": [],            # Gemini conversation (trimmed to the last HISTORY_TURNS caller turns)
-        "fields": {},             # collected details, e.g. {"name": "Ravi", "phone": "9876543210"}
-        "seq": 0,                 # every /turn request, for timings
-        "turn": 0,                # caller turns sent to the LLM
-        "said": "",               # everything the caller said (amounts in it may be repeated back)
-        "unclear": 0,             # unclear answers since the last good one
-        "silences": 0,            # silences in a row
-        "errors": 0,              # technical failures in a row
-        "callback_mode": False,   # line was unclear: only collect a callback number
-        "summary_turn": None,     # turn when the summary was read back (None = not read / changed since)
-        "awaiting": None,         # "phone" or "summary": we just read it back and asked "is that correct?"
+        "history": [],  # Gemini conversation (trimmed to the last HISTORY_TURNS caller turns)
+        "fields": {},  # collected details, e.g. {"name": "Ravi", "phone": "9876543210"}
+        "seq": 0,  # every /turn request, for timings
+        "turn": 0,  # caller turns sent to the LLM
+        "said": "",  # everything the caller said (amounts in it may be repeated back)
+        "unclear": 0,  # unclear answers since the last good one
+        "silences": 0,  # silences in a row
+        "errors": 0,  # technical failures in a row
+        "callback_mode": False,  # line was unclear: only collect a callback number
+        "summary_turn": None,  # turn when the summary was read back (None = not read / changed since)
+        "awaiting": None,  # "phone" or "summary": we just read it back and asked "is that correct?"
         "last_reply": "",
         "last_caller": "",
-        "ending": None,           # set when the call should end after this reply (the reason)
+        "ending": None,  # set when the call should end after this reply (the reason)
         "done": False,
         "lead": None,
         "touched": time.time(),
@@ -235,7 +379,7 @@ def register_unclear(call: dict) -> str:
         return "reask"
     if not call["callback_mode"]:
         call["callback_mode"] = True
-        call["unclear"] = 0      # the callback question gets its own 2 re-asks
+        call["unclear"] = 0  # the callback question gets its own 2 re-asks
         call["summary_turn"] = None
         return "fallback"
     call["ending"] = "unclear"
@@ -245,6 +389,7 @@ def register_unclear(call: dict) -> str:
 # ---------------------------------------------------------------------------
 # What the server says itself (exact, instant, no LLM)
 # ---------------------------------------------------------------------------
+
 
 def phone_confirm_text(number: str, lang: str) -> str:
     if lang == "hi":
@@ -307,6 +452,7 @@ def after_tools(call: dict, says: list[str], lang: str, model_spoke: bool) -> st
 # "say": which of the server's own lines should be spoken (see compose()).
 # ---------------------------------------------------------------------------
 
+
 def tool_record_field(call: dict, field: str, value: str) -> dict:
     if field not in FIELDS:
         return {"ok": False, "error": f"Unknown field. Use one of: {', '.join(FIELDS)}"}
@@ -320,8 +466,11 @@ def tool_record_field(call: dict, field: str, value: str) -> dict:
         if not number:
             heard = spoken_to_digits(value)
             action = register_unclear(call)
-            return {"ok": False, "error": f"Not a valid 10-digit Indian mobile number (heard {len(heard)} digits: '{heard}').",
-                    "say": {"reask": "phone_retry", "fallback": "fallback", "give_up": "give_up"}[action]}
+            return {
+                "ok": False,
+                "error": f"Not a valid 10-digit Indian mobile number (heard {len(heard)} digits: '{heard}').",
+                "say": {"reask": "phone_retry", "fallback": "fallback", "give_up": "give_up"}[action],
+            }
         value = number
     elif kind == "integer":
         match = re.search(r"\d+", value.replace(",", ""))
@@ -331,10 +480,13 @@ def tool_record_field(call: dict, field: str, value: str) -> dict:
 
     call["fields"][field] = value
     call["awaiting"] = None
-    call["unclear"] = 0            # a good answer resets the re-ask counter
-    call["summary_turn"] = None    # any change means the summary must be confirmed again
-    result = {"ok": True, "stored": display(value) if kind == "phone" else value,
-              "still_to_ask": fields_to_collect(call)}
+    call["unclear"] = 0  # a good answer resets the re-ask counter
+    call["summary_turn"] = None  # any change means the summary must be confirmed again
+    result = {
+        "ok": True,
+        "stored": display(value) if kind == "phone" else value,
+        "still_to_ask": fields_to_collect(call),
+    }
     if kind == "phone":
         result["say"] = "phone_confirm"  # read back digit by digit, by the server
     return result
@@ -392,8 +544,11 @@ TOOL_DECLARATIONS = [
             "type": "object",
             "properties": {
                 "field": {"type": "string", "enum": list(FIELDS)},
-                "value": {"type": "string", "description": "Phone: the caller's exact words. Quantity: digits. "
-                                                           "Optional detail the caller doesn't know: 'not specified'."},
+                "value": {
+                    "type": "string",
+                    "description": "Phone: the caller's exact words. Quantity: digits. "
+                    "Optional detail the caller doesn't know: 'not specified'.",
+                },
             },
             "required": ["field", "value"],
         },
@@ -403,7 +558,10 @@ TOOL_DECLARATIONS = [
         "description": "The caller's message is garbled or makes no sense.",
         "parameters": {"type": "object", "properties": {"reason": {"type": "string"}}},
     },
-    {"name": "read_back_summary", "description": "Everything is collected: the system reads the summary to the caller."},
+    {
+        "name": "read_back_summary",
+        "description": "Everything is collected: the system reads the summary to the caller.",
+    },
     {"name": "save_lead", "description": "The caller said yes to the summary: save the enquiry."},
     {
         "name": "end_call",
@@ -420,8 +578,11 @@ def run_enquiry_tool(call: dict, name: str, args: dict) -> dict:
         result = func(call, **args) if func else {"ok": False, "error": f"Unknown tool {name}"}
     except Exception as e:
         result = {"ok": False, "error": f"{name} failed: {e}"}
-    storage.log_turn(call["id"], "tool", f"{name}({json.dumps(args, ensure_ascii=False)}) -> "
-                                         f"{json.dumps(result, ensure_ascii=False)}")
+    storage.log_turn(
+        call["id"],
+        "tool",
+        f"{name}({json.dumps(args, ensure_ascii=False)}) -> {json.dumps(result, ensure_ascii=False)}",
+    )
     return result
 
 
@@ -429,12 +590,15 @@ def run_enquiry_tool(call: dict, name: str, args: dict) -> dict:
 # The system prompt: short (fewer tokens = faster), rebuilt every turn with the state
 # ---------------------------------------------------------------------------
 
+
 def system_prompt(call: dict) -> str:
     c = CONFIG
-    fields = "; ".join(f"{f['key']}" + ("" if f.get("required") else " (optional)") + (f" ({f['hint']})" if f.get("hint") else "")
-                       for f in c["fields"])
+    fields = "; ".join(
+        f"{f['key']}" + ("" if f.get("required") else " (optional)") + (f" ({f['hint']})" if f.get("hint") else "")
+        for f in c["fields"]
+    )
     mode = "CALLBACK MODE (line unclear): collect only a phone number." if call["callback_mode"] else ""
-    return f"""You are {c['agent_name']}, phone assistant of {c['business_name']}, {c['business_description']}. Take an order enquiry so the team can call back with a quote.
+    return f"""You are {c["agent_name"]}, phone assistant of {c["business_name"]}, {c["business_description"]}. Take an order enquiry so the team can call back with a quote.
 Collect, in order: {fields}.
 - Call record_field for every detail you hear (several at once is fine). Phone: the caller's exact words. Quantity: digits. Optional details the caller doesn't know: "not specified".
 - After record_field, write your next short question in the same response, EXCEPT after recording the phone number: then write nothing (the system reads it back).
@@ -442,18 +606,18 @@ Collect, in order: {fields}.
 - Garbled message: mark_unclear. Caller wants to stop: end_call.
 - Reply in the caller's latest language: Hindi or Hinglish -> Hindi in Devanagari; English -> English.
 - 1-2 short spoken sentences, at most one question. No lists, markdown or emoji.
-- Never state prices, discounts, delivery dates, stock or policies. If asked: "{c['out_of_scope']}" (in the caller's language).
-- Politely decline anything unrelated to {c['business_name']}.
+- Never state prices, discounts, delivery dates, stock or policies. If asked: "{c["out_of_scope"]}" (in the caller's language).
+- Politely decline anything unrelated to {c["business_name"]}.
 {mode}
 Collected: {json.dumps(display_fields(call), ensure_ascii=False)}. Still to ask: {fields_to_collect(call)}.
-Your next question must be about: {(fields_to_collect(call) or ['nothing: call read_back_summary'])[0]}."""
+Your next question must be about: {(fields_to_collect(call) or ["nothing: call read_back_summary"])[0]}."""
 
 
 def trim_history(history: list, keep: int):
     """Keep only the last `keep` caller turns (the system prompt carries the collected details)."""
     starts = [i for i, c in enumerate(history) if c.role == "user" and c.parts and c.parts[0].text is not None]
     if len(starts) > keep:
-        del history[:starts[-keep]]
+        del history[: starts[-keep]]
 
 
 def guard_sentence(call: dict, sentence: str) -> str:
@@ -470,14 +634,22 @@ def guard_sentence(call: dict, sentence: str) -> str:
 # each sentence is ready, then {"type": "done", ...} with the call's state.
 # ---------------------------------------------------------------------------
 
+
 def emit(text: str):
     for sentence in split_sentences(text):
         yield {"type": "sentence", "text": sentence}
     return text
 
 
-def turn_events(call: dict, event: str, transcript: str = "", interrupted: bool = False,
-                stt_ms: int | None = None, stt_error: str | None = None, started: float | None = None):
+def turn_events(
+    call: dict,
+    event: str,
+    transcript: str = "",
+    interrupted: bool = False,
+    stt_ms: int | None = None,
+    stt_error: str | None = None,
+    started: float | None = None,
+):
     started = started or perf_counter()
     call["touched"] = time.time()
     call["seq"] += 1
@@ -496,10 +668,12 @@ def turn_events(call: dict, event: str, transcript: str = "", interrupted: bool 
     # Logging happens on the background thread: it does not delay the reply.
     storage.log_turn(call["id"], "agent", reply, llm_ms=timing.get("llm_done_ms"), total_ms=timing["server_ms"])
     storage.save_latency(call["id"], call["seq"], timing)
-    print(f"[latency] call {call['id'][:8]} turn {call['seq']} ({timing['kind']}): stt {timing.get('stt_ms')} | "
-          f"llm first token {timing.get('llm_first_token_ms')} | llm done {timing.get('llm_done_ms')} | "
-          f"thinking tokens {timing.get('thought_tokens')} | "
-          f"server total {timing['server_ms']} ms")
+    print(
+        f"[latency] call {call['id'][:8]} turn {call['seq']} ({timing['kind']}): stt {timing.get('stt_ms')} | "
+        f"llm first token {timing.get('llm_first_token_ms')} | llm done {timing.get('llm_done_ms')} | "
+        f"thinking tokens {timing.get('thought_tokens')} | "
+        f"server total {timing['server_ms']} ms"
+    )
     yield done_event(call, reply, timing)
 
 
@@ -508,7 +682,7 @@ def choose_reply(call, event, transcript, interrupted, stt_error, timing):
     if stt_error:
         return (yield from technical_problem(call, stt_error))
     if call["seq"] > MAX_TURNS or time.time() - call["started"] > MAX_CALL_SECONDS:
-        call["ending"] = "too_long"   # cost cap: a partial lead is still saved if we have a phone
+        call["ending"] = "too_long"  # cost cap: a partial lead is still saved if we have a phone
         return (yield from emit(compose(call, "too_long", lang_of(call["last_reply"]))))
     if event == "silence":
         call["silences"] += 1
@@ -539,8 +713,10 @@ def confirmed(call: dict, transcript: str):
     else:
         reply = compose(call, "next", lang)
     # Keep the LLM's history complete, so it knows what happened in this turn.
-    call["history"] += [types.Content(role="user", parts=[types.Part.from_text(text=transcript)]),
-                        types.Content(role="model", parts=[types.Part.from_text(text=reply)])]
+    call["history"] += [
+        types.Content(role="user", parts=[types.Part.from_text(text=transcript)]),
+        types.Content(role="model", parts=[types.Part.from_text(text=reply)]),
+    ]
     return (yield from emit(reply))
 
 
@@ -566,7 +742,7 @@ def llm_reply(call, transcript, interrupted, timing):
             if chunk.usage_metadata and chunk.usage_metadata.thoughts_token_count is not None:
                 timing["thought_tokens"] = chunk.usage_metadata.thoughts_token_count  # hidden "thinking"
             content = chunk.candidates[0].content if chunk.candidates else None
-            for part in (content.parts if content and content.parts else []):
+            for part in content.parts if content and content.parts else []:
                 parts.append(part)  # keep every part as received (they can carry "thought signatures")
                 if part.function_call:
                     calls.append(part.function_call)
@@ -596,8 +772,12 @@ def llm_reply(call, transcript, interrupted, timing):
         return (yield from emit(compose(call, "reask", lang)))
 
     results = [(c, run_enquiry_tool(call, c.name, dict(c.args or {}))) for c in calls]
-    history.append(types.Content(role="user", parts=[
-        types.Part.from_function_response(name=c.name, id=c.id, response={"result": r}) for c, r in results]))
+    history.append(
+        types.Content(
+            role="user",
+            parts=[types.Part.from_function_response(name=c.name, id=c.id, response={"result": r}) for c, r in results],
+        )
+    )
     says = [r["say"] for _, r in results if r.get("say")]
     extra = after_tools(call, says, lang, model_spoke=bool(model_text))
     # A model turn after the tool results keeps the history in Gemini's expected order.
@@ -657,8 +837,11 @@ def done_event(call: dict, reply: str, timing: dict) -> dict:
 # Saving a lead: SQLite + WhatsApp links + optional webhook
 # ---------------------------------------------------------------------------
 
-LEAD_TITLES = {"enquiry": "New enquiry", "callback": "Callback request (line was unclear)",
-               "partial": "Partial enquiry (call ended before confirmation)"}
+LEAD_TITLES = {
+    "enquiry": "New enquiry",
+    "callback": "Callback request (line was unclear)",
+    "partial": "Partial enquiry (call ended before confirmation)",
+}
 
 
 def lead_summary(call: dict, lead_type: str) -> str:
@@ -681,8 +864,9 @@ def save_lead_record(call: dict, lead_type: str):
     lead_id = storage.save_lead(call["id"], lead_type, call["fields"], *links)
     call["lead"] = {"id": lead_id, "lead_type": lead_type, "wa_link": links[0], "customer_wa_link": links[1]}
     # The webhook runs on its own thread, so a slow webhook never delays the call.
-    threading.Thread(target=send_webhook, daemon=True,
-                     args=(lead_id, lead_summary(call, lead_type), display_fields(call), lead_type)).start()
+    threading.Thread(
+        target=send_webhook, daemon=True, args=(lead_id, lead_summary(call, lead_type), display_fields(call), lead_type)
+    ).start()
 
 
 def send_webhook(lead_id: int, summary: str, fields: dict, lead_type: str):
@@ -691,8 +875,10 @@ def send_webhook(lead_id: int, summary: str, fields: dict, lead_type: str):
     if not LEAD_WEBHOOK_URL:
         storage.set_webhook_status(lead_id, "not configured")
         return
-    body = json.dumps({"text": summary, "lead_id": lead_id, "lead_type": lead_type,
-                       "business": CONFIG["business_name"], **fields}, ensure_ascii=False).encode()
+    body = json.dumps(
+        {"text": summary, "lead_id": lead_id, "lead_type": lead_type, "business": CONFIG["business_name"], **fields},
+        ensure_ascii=False,
+    ).encode()
     request = urllib.request.Request(LEAD_WEBHOOK_URL, data=body, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
@@ -705,13 +891,18 @@ def send_webhook(lead_id: int, summary: str, fields: dict, lead_type: str):
 # Routes
 # ---------------------------------------------------------------------------
 
+
 @router.get("/config")
 def public_config():
     """Only what the page needs. Never secrets."""
-    return {"business_name": CONFIG["business_name"], "agent_name": CONFIG["agent_name"],
-            "fields": [{"key": f["key"], "label": f["label"]} for f in CONFIG["fields"]],
-            "starter_hints": CONFIG.get("starter_hints", []), "privacy_note": CONFIG.get("privacy_note", ""),
-            "acknowledgements": CONFIG.get("acknowledgements", {})}
+    return {
+        "business_name": CONFIG["business_name"],
+        "agent_name": CONFIG["agent_name"],
+        "fields": [{"key": f["key"], "label": f["label"]} for f in CONFIG["fields"]],
+        "starter_hints": CONFIG.get("starter_hints", []),
+        "privacy_note": CONFIG.get("privacy_note", ""),
+        "acknowledgements": CONFIG.get("acknowledgements", {}),
+    }
 
 
 @router.post("/start", dependencies=[Depends(rate_limit), Depends(daily_call_limit)])
@@ -739,7 +930,7 @@ STT_PROMPT = (
 @router.post("/turn", dependencies=[Depends(rate_limit)])
 def caller_turn(
     call_id: str = Form(...),
-    event: str = Form("speech"),        # speech | text | silence
+    event: str = Form("speech"),  # speech | text | silence
     text: str = Form(""),
     interrupted: bool = Form(False),
     audio: UploadFile | None = File(None),
@@ -791,8 +982,10 @@ def client_timing(body: TimingIn):
     """The browser's half of the latency measurement (all measured from the end of speech)."""
     values = {k: v for k, v in body.model_dump().items() if k not in ("call_id", "turn_seq") and v is not None}
     storage.save_latency(body.call_id, body.turn_seq, values)
-    print(f"[latency] call {body.call_id[:8]} turn {body.turn_seq} browser: end of speech -> request sent "
-          f"{body.prep_ms} | first sentence {body.first_sentence_ms} | ack {body.ack_ms} | answer audio {body.audio_start_ms} ms")
+    print(
+        f"[latency] call {body.call_id[:8]} turn {body.turn_seq} browser: end of speech -> request sent "
+        f"{body.prep_ms} | first sentence {body.first_sentence_ms} | ack {body.ack_ms} | answer audio {body.audio_start_ms} ms"
+    )
     return {"ok": True}
 
 
@@ -812,7 +1005,7 @@ def hang_up(body: EndIn):
 
 class FeedbackIn(BaseModel):
     call_id: str
-    rating: str          # up | down
+    rating: str  # up | down
     comment: str = ""
 
 

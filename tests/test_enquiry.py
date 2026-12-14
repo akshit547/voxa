@@ -28,13 +28,16 @@ storage.init()
 
 def chunk(*items):
     """One streamed Gemini chunk: ("call", name, args) for tool calls, or a string for text."""
-    parts = [types.Part.from_function_call(name=i[1], args=i[2]) if isinstance(i, tuple)
-             else types.Part.from_text(text=i) for i in items]
+    parts = [
+        types.Part.from_function_call(name=i[1], args=i[2]) if isinstance(i, tuple) else types.Part.from_text(text=i)
+        for i in items
+    ]
     return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=parts))])
 
 
 class FakeLLM:
     """Each entry is one Gemini call: a list of chunks to stream, or an exception to raise."""
+
     def __init__(self, *calls):
         self.calls = list(calls)
         self.prompts, self.chunks_sent, self.count = [], 0, 0
@@ -45,7 +48,7 @@ class FakeLLM:
         item = self.calls.pop(0)
         if isinstance(item, Exception):
             raise item
-        for c in (item if isinstance(item, list) else [item]):
+        for c in item if isinstance(item, list) else [item]:
             self.chunks_sent += 1
             yield c
 
@@ -78,16 +81,31 @@ DETAILS = [
     ("call", "record_field", {"field": "engraving", "value": "Best Player 2026"}),
     ("call", "record_field", {"field": "budget", "value": "500 rupees each"}),
 ]
-FULL = {"name": "A", "phone": "9876543210", "product": "medal", "quantity": "10", "deadline": "Friday",
-        "engraving": "none", "budget": "not specified"}
+FULL = {
+    "name": "A",
+    "phone": "9876543210",
+    "product": "medal",
+    "quantity": "10",
+    "deadline": "Friday",
+    "engraving": "none",
+    "budget": "not specified",
+}
 
 
 class HappyPath(unittest.TestCase):
     def test_full_enquiry_one_llm_call_per_turn(self):
         call = make_call()
         fake = use_llm(
-            chunk(("call", "record_field", {"field": "name", "value": "Ravi"}), "Thanks Ravi. What's your phone number?"),
-            chunk(("call", "record_field", {"field": "phone", "value": "nau aath saat chhe paanch chaar teen do ek shunya"})),
+            chunk(
+                ("call", "record_field", {"field": "name", "value": "Ravi"}), "Thanks Ravi. What's your phone number?"
+            ),
+            chunk(
+                (
+                    "call",
+                    "record_field",
+                    {"field": "phone", "value": "nau aath saat chhe paanch chaar teen do ek shunya"},
+                )
+            ),
             # "yes" to the phone read-back is handled in code: no LLM call for it.
             # The model tries to save in the same turn as the read-back: must be refused.
             chunk(*DETAILS, ("call", "read_back_summary", {}), ("call", "save_lead", {})),
@@ -283,13 +301,23 @@ class Http(unittest.TestCase):
         self.assertEqual([e["type"] for e in events], ["transcript", "sentence", "sentence", "done"])
         done = events[-1]
         self.assertIn("llm_first_token_ms", done["timing"])
-        self.client.post("/enquiry/timing", json={"call_id": start["call_id"], "turn_seq": done["turn_seq"],
-                                                  "prep_ms": 120, "first_sentence_ms": 900, "audio_start_ms": 1000})
+        self.client.post(
+            "/enquiry/timing",
+            json={
+                "call_id": start["call_id"],
+                "turn_seq": done["turn_seq"],
+                "prep_ms": 120,
+                "first_sentence_ms": 900,
+                "audio_start_ms": 1000,
+            },
+        )
         row = storage.get_latency(start["call_id"])[0]
         self.assertEqual((row["kind"], row["audio_start_ms"]), ("llm", 1000))
         self.client.post("/enquiry/end", json={"call_id": start["call_id"]})
         self.assertEqual(storage.get_call(start["call_id"])["end_reason"], "user_hangup")
-        ok = self.client.post("/enquiry/feedback", json={"call_id": start["call_id"], "rating": "down", "comment": "slow"})
+        ok = self.client.post(
+            "/enquiry/feedback", json={"call_id": start["call_id"], "rating": "down", "comment": "slow"}
+        )
         self.assertEqual(ok.status_code, 200)
         roles = [t["role"] for t in storage.get_turns(start["call_id"])]
         self.assertEqual(roles, ["agent", "caller", "agent"])
@@ -305,7 +333,9 @@ class Http(unittest.TestCase):
 
     def test_rate_limit_and_daily_cap(self):
         body = {"call_id": "x", "turn_seq": 1}
-        codes = [self.client.post("/enquiry/timing", json=body).status_code for _ in range(guards.RATE_LIMIT_PER_MIN + 1)]
+        codes = [
+            self.client.post("/enquiry/timing", json=body).status_code for _ in range(guards.RATE_LIMIT_PER_MIN + 1)
+        ]
         self.assertEqual(codes[-1], 429)
         guards.per_minute.hits.clear()
         guards.calls_per_day.limit = 2
@@ -337,8 +367,12 @@ class Admin(unittest.TestCase):
         call = make_call()
         storage.log_turn(call["id"], "caller", "<script>alert(1)</script>")
         auth = ("admin", "secret")
-        r = self.client.post(f"/admin/calls/{call['id']}/review", data={"status": "failed", "note": "misheard phone"},
-                             auth=auth, follow_redirects=False)
+        r = self.client.post(
+            f"/admin/calls/{call['id']}/review",
+            data={"status": "failed", "note": "misheard phone"},
+            auth=auth,
+            follow_redirects=False,
+        )
         self.assertEqual(r.status_code, 303)
         detail = self.client.get(f"/admin/calls/{call['id']}", auth=auth).text
         self.assertIn("misheard phone", detail)
@@ -348,13 +382,13 @@ class Admin(unittest.TestCase):
     def test_csv_exports(self):
         auth = ("admin", "secret")
         call = make_call()
-        call["fields"] = {"name": "=HYPERLINK(\"x\")", "phone": "9876543210"}
+        call["fields"] = {"name": '=HYPERLINK("x")', "phone": "9876543210"}
         enquiry.finish(call, "user_hangup")  # saves a partial lead
         storage.log_turn(call["id"], "caller", "नमस्ते")
         self.client.post(f"/admin/calls/{call['id']}/review", data={"status": "failed", "note": "hung up"}, auth=auth)
         leads = self.client.get("/admin/leads.csv", auth=auth)
         self.assertEqual(leads.headers["content-type"], "text/csv; charset=utf-8")
-        self.assertIn("'=HYPERLINK", leads.text)       # formula neutralised
+        self.assertIn("'=HYPERLINK", leads.text)  # formula neutralised
         self.assertIn("partial", leads.text)
         failed = self.client.get("/admin/failed.csv", auth=auth).text
         self.assertIn("hung up", failed)

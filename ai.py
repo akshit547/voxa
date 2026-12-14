@@ -121,7 +121,8 @@ def gemini_stream(contents, system: str, tools=None, model: str | None = None, m
     for attempt in (1, 2):
         try:
             stream = gemini_client().models.generate_content_stream(
-                model=model or GEMINI_MODEL, contents=contents, config=config)
+                model=model or GEMINI_MODEL, contents=contents, config=config
+            )
             first = next(stream, None)
             break
         except HTTPException:
@@ -148,6 +149,7 @@ def text_of(response) -> str:
 # ---------------------------------------------------------------------------
 # Tool loop (Assistant mode; the Enquiry agent has its own streaming loop in enquiry.py)
 # ---------------------------------------------------------------------------
+
 
 def run_tool_loop(history: list, user_text: str, system: str, tools, call_tool) -> str:
     """Send a user turn to Gemini and keep executing tools until it gives a final answer.

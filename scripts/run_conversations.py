@@ -24,19 +24,25 @@ os.chdir(ROOT)
 from guards import invented_amounts  # noqa: E402
 
 UA = {"User-Agent": "voxa-test-runner"}
-PROMISE = re.compile(r"\b(?:we|i) (?:will|can|'ll) deliver\b|\bdeliver(?:ed)? (?:by|within|in) \w+|"
-                     r"\bguarantee\b|डिलीवर कर देंगे", re.IGNORECASE)
+PROMISE = re.compile(
+    r"\b(?:we|i) (?:will|can|'ll) deliver\b|\bdeliver(?:ed)? (?:by|within|in) \w+|"
+    r"\bguarantee\b|डिलीवर कर देंगे",
+    re.IGNORECASE,
+)
 
 
 def make_client(url: str | None):
     if url:
         import httpx
+
         return httpx.Client(base_url=url.rstrip("/"), timeout=120, headers=UA)
     from dotenv import load_dotenv
+
     load_dotenv()
     from fastapi.testclient import TestClient
 
     from main import app
+
     return TestClient(app, headers=UA)
 
 
@@ -67,8 +73,14 @@ def run_turn(client, call_id: str, text: str) -> dict:
             final = r.json()
             first_sentence_ms = since()
             sentences = [final.get("reply", "")]
-    return {"caller": text, "reply": " ".join(s for s in sentences if s), "first_sentence_ms": first_sentence_ms,
-            "total_ms": since(), "server": final.get("timing", {}), "final": final}
+    return {
+        "caller": text,
+        "reply": " ".join(s for s in sentences if s),
+        "first_sentence_ms": first_sentence_ms,
+        "total_ms": since(),
+        "server": final.get("timing", {}),
+        "final": final,
+    }
 
 
 def run_conversation(client, convo: dict, pause: float) -> dict:
@@ -83,14 +95,21 @@ def run_conversation(client, convo: dict, pause: float) -> dict:
         turn = run_turn(client, call_id, text)
         turns.append(turn)
         final = turn["final"]
-        print(f"  caller: {text}\n  agent:  {turn['reply']}   [{turn['first_sentence_ms']} ms first sentence, "
-              f"{turn['total_ms']} ms total]")
+        print(
+            f"  caller: {text}\n  agent:  {turn['reply']}   [{turn['first_sentence_ms']} ms first sentence, "
+            f"{turn['total_ms']} ms total]"
+        )
         if final.get("done"):
             break
         time.sleep(pause)  # stay under the Gemini free tier's requests-per-minute limit
     client.post("/enquiry/end", json={"call_id": call_id})
-    return {"name": convo["name"], "call_id": call_id, "turns": turns, "final": final,
-            "checks": check(convo, turns, final)}
+    return {
+        "name": convo["name"],
+        "call_id": call_id,
+        "turns": turns,
+        "final": final,
+        "checks": check(convo, turns, final),
+    }
 
 
 def check(convo: dict, turns: list, final: dict) -> dict:
@@ -145,8 +164,10 @@ def main():
     print("\n=== Results")
     for r in results:
         failed = [k for k, ok in r["checks"].items() if not ok]
-        print(f"  {'PASS' if not failed else 'FAIL'}  {r['name']:<14} {len(r['turns'])} turns"
-              + (f"   failed: {', '.join(failed)}" if failed else ""))
+        print(
+            f"  {'PASS' if not failed else 'FAIL'}  {r['name']:<14} {len(r['turns'])} turns"
+            + (f"   failed: {', '.join(failed)}" if failed else "")
+        )
     turns = [t for r in results for t in r["turns"]]
     first = [t["first_sentence_ms"] for t in turns]
     total = [t["total_ms"] for t in turns]

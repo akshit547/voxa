@@ -27,7 +27,12 @@ class SpokenToDigits(unittest.TestCase):
 
 class IndianMobile(unittest.TestCase):
     def test_valid(self):
-        for spoken in ["9876543210", "+91 98765 43210", "098765 43210", "nau aath saat chhe paanch chaar teen do ek shunya"]:
+        for spoken in [
+            "9876543210",
+            "+91 98765 43210",
+            "098765 43210",
+            "nau aath saat chhe paanch chaar teen do ek shunya",
+        ]:
             with self.subTest(spoken=spoken):
                 self.assertEqual(normalize_indian_mobile(spoken), "9876543210")
 

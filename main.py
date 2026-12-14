@@ -63,9 +63,9 @@ SESSIONS: dict[str, dict] = {}
 def get_session(session_id: str) -> dict:
     if session_id not in SESSIONS:
         SESSIONS[session_id] = {
-            "history": [],    # Gemini Content objects (user/model/tool turns)
+            "history": [],  # Gemini Content objects (user/model/tool turns)
             "reminders": [],  # {id, text, due_at}
-            "sent": [],       # simulated messages from send_message
+            "sent": [],  # simulated messages from send_message
             "meeting": {"active": False, "chunks": [], "vectors": None},
         }
     return SESSIONS[session_id]
@@ -161,7 +161,10 @@ ASSISTANT_SYSTEM = (
 
 def run_assistant(session: dict, user_text: str) -> str:
     reply = run_tool_loop(
-        session["history"], user_text, ASSISTANT_SYSTEM, TOOLS,
+        session["history"],
+        user_text,
+        ASSISTANT_SYSTEM,
+        TOOLS,
         lambda name, args: run_tool(session, name, args),
     )
     return reply or "Sorry, I got stuck using my tools. Please try again."
@@ -170,6 +173,7 @@ def run_assistant(session: dict, user_text: str) -> str:
 # ---------------------------------------------------------------------------
 # Request models
 # ---------------------------------------------------------------------------
+
 
 class ChatIn(BaseModel):
     session_id: str
@@ -187,6 +191,7 @@ class SessionIn(BaseModel):
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
 
 @app.get("/")
 def index():
@@ -238,16 +243,14 @@ def state(session_id: str):
     """
     session = get_session(session_id)
     now = time.time()
-    reminders = [
-        {"id": r["id"], "text": r["text"], "due_in": max(0, r["due_at"] - now)}
-        for r in session["reminders"]
-    ]
+    reminders = [{"id": r["id"], "text": r["text"], "due_in": max(0, r["due_at"] - now)} for r in session["reminders"]]
     return {"reminders": reminders, "sent": session["sent"]}
 
 
 # ---------------------------------------------------------------------------
 # Meeting mode (RAG over recorded chunks)
 # ---------------------------------------------------------------------------
+
 
 @app.post("/meeting/start")
 def meeting_start(body: SessionIn):

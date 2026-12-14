@@ -131,9 +131,11 @@ threading.Thread(target=_writer, daemon=True, name="db-writer").start()
 
 def in_background(fn):
     """Decorator: queue this write instead of doing it now, so the reply isn't delayed."""
+
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         _writes.put((fn, args, kwargs))
+
     return wrapper
 
 
@@ -146,11 +148,13 @@ def flush():
 # Writes during a call
 # ---------------------------------------------------------------------------
 
+
 @in_background
 def create_call(call_id: str, user_agent: str):
     with db() as conn:
-        conn.execute("INSERT INTO calls (id, started_at, user_agent) VALUES (?, ?, ?)",
-                     (call_id, time.time(), user_agent[:300]))
+        conn.execute(
+            "INSERT INTO calls (id, started_at, user_agent) VALUES (?, ?, ?)", (call_id, time.time(), user_agent[:300])
+        )
 
 
 @in_background
@@ -177,16 +181,20 @@ def save_latency(call_id: str, seq: int, values: dict):
     with db() as conn:
         conn.execute("INSERT INTO latency (call_id, seq) VALUES (?, ?) ON CONFLICT DO NOTHING", (call_id, seq))
         if cols:
-            conn.execute(f"UPDATE latency SET {', '.join(c + ' = ?' for c in cols)} WHERE call_id = ? AND seq = ?",
-                         [values[c] for c in cols] + [call_id, seq])
+            conn.execute(
+                f"UPDATE latency SET {', '.join(c + ' = ?' for c in cols)} WHERE call_id = ? AND seq = ?",
+                [values[c] for c in cols] + [call_id, seq],
+            )
 
 
 @in_background
 def end_call(call_id: str, reason: str):
     """Record why the call ended. Only the first reason counts."""
     with db() as conn:
-        conn.execute("UPDATE calls SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL",
-                     (time.time(), reason, call_id))
+        conn.execute(
+            "UPDATE calls SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL",
+            (time.time(), reason, call_id),
+        )
 
 
 def save_lead(call_id, lead_type, fields, wa_link, customer_wa_link) -> int:
@@ -211,8 +219,9 @@ def set_webhook_status(lead_id: int, status: str):
 def set_feedback(call_id: str, rating: str, comment: str) -> bool:
     flush()
     with db() as conn:
-        cur = conn.execute("UPDATE calls SET feedback_rating = ?, feedback_comment = ? WHERE id = ?",
-                           (rating, comment, call_id))
+        cur = conn.execute(
+            "UPDATE calls SET feedback_rating = ?, feedback_comment = ? WHERE id = ?", (rating, comment, call_id)
+        )
         return cur.rowcount > 0
 
 
@@ -224,6 +233,7 @@ def set_review(call_id: str, status: str, note: str):
 # ---------------------------------------------------------------------------
 # Reads for /admin
 # ---------------------------------------------------------------------------
+
 
 def list_calls(limit=200):
     flush()
@@ -261,12 +271,22 @@ def latency_summary() -> dict:
     with db() as conn:
         rows = conn.execute("SELECT * FROM latency WHERE kind = 'llm'").fetchall()
     summary = {}
-    for col in ("stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "first_sentence_ms", "audio_start_ms",
-                "thought_tokens"):
+    for col in (
+        "stt_ms",
+        "llm_first_token_ms",
+        "llm_done_ms",
+        "server_ms",
+        "first_sentence_ms",
+        "audio_start_ms",
+        "thought_tokens",
+    ):
         values = sorted(r[col] for r in rows if r[col] is not None)
         if values:
-            summary[col] = {"median": int(statistics.median(values)),
-                            "p90": values[min(len(values) - 1, int(0.9 * len(values)))], "n": len(values)}
+            summary[col] = {
+                "median": int(statistics.median(values)),
+                "p90": values[min(len(values) - 1, int(0.9 * len(values)))],
+                "n": len(values),
+            }
     return summary
 
 
@@ -286,7 +306,9 @@ def stats() -> dict:
                       SUM(feedback_rating = 'down') AS down
                FROM calls"""
         ).fetchone()
-        avg = conn.execute("SELECT AVG(total_ms) FROM turns WHERE role = 'agent' AND total_ms IS NOT NULL").fetchone()[0]
+        avg = conn.execute("SELECT AVG(total_ms) FROM turns WHERE role = 'agent' AND total_ms IS NOT NULL").fetchone()[
+            0
+        ]
     return {**{k: row[k] or 0 for k in row.keys()}, "avg_turn_ms": int(avg) if avg else None}
 
 
