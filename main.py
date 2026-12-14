@@ -22,42 +22,22 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 from dotenv import load_dotenv
+
+load_dotenv()  # before importing our modules, so they see the .env values
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
-load_dotenv()
+from ai import embed, gemini_call, run_tool_loop, text_of, transcribe_audio
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
-MAX_TOOL_ROUNDS = 5  # safety cap on the tool-calling loop
 TOP_K = 3
 
 app = FastAPI(title="Voxa")
 app.mount("/static", StaticFiles(directory="static"), name="static")
-
-
-# ---------------------------------------------------------------------------
-# API client (created lazily so the server still starts without a key)
-# ---------------------------------------------------------------------------
-
-_gemini = None
-
-
-def gemini_client() -> genai.Client:
-    global _gemini
-    key = os.getenv("GEMINI_API_KEY")
-    if not key:
-        raise HTTPException(
-            500, "GEMINI_API_KEY is not set. Add it to .env locally, or to Environment settings on Render."
-        )
-    if _gemini is None:
-        _gemini = genai.Client(api_key=key)
-    return _gemini
 
 
 # ---------------------------------------------------------------------------
@@ -77,71 +57,6 @@ def get_session(session_id: str) -> dict:
             "meeting": {"active": False, "chunks": [], "vectors": None},
         }
     return SESSIONS[session_id]
-
-
-# ---------------------------------------------------------------------------
-# Thin wrappers around external APIs (each turns failures into clear errors)
-# ---------------------------------------------------------------------------
-
-TRANSCRIBE_PROMPT = (
-    "Transcribe this audio exactly as spoken, in its original language and script "
-    "(Hindi in Devanagari, Punjabi in Gurmukhi, English in Latin). Output only the "
-    "transcript. If there is no speech, output nothing."
-)
-
-
-def transcribe_audio(audio: bytes) -> str:
-    """Send WAV audio to Gemini and return the transcript.
-
-    The browser converts every recording to WAV first, because WAV is a format
-    Gemini always accepts (Chrome's native WebM is not guaranteed to be).
-    """
-    try:
-        response = gemini_client().models.generate_content(
-            model=GEMINI_MODEL,
-            contents=[types.Part.from_bytes(data=audio, mime_type="audio/wav"), TRANSCRIBE_PROMPT],
-        )
-        return (response.text or "").strip()
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}")
-
-
-def embed(texts: list[str]) -> np.ndarray:
-    """Embed texts and return a matrix of L2-normalised rows.
-
-    Normalising up front means cosine similarity is just a dot product later.
-    """
-    try:
-        result = gemini_client().models.embed_content(model=EMBED_MODEL, contents=texts)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(502, f"Embedding request (Gemini) failed: {e}")
-    vectors = np.array([e.values for e in result.embeddings], dtype=np.float32)
-    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
-
-
-def gemini_call(contents, system: str, tools=None):
-    """Call Gemini with a system prompt and optional tools."""
-    config = types.GenerateContentConfig(
-        system_instruction=system,
-        tools=tools,
-        # We run the tool loop ourselves (see run_assistant), so turn off the SDK's automatic one.
-        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-    )
-    try:
-        return gemini_client().models.generate_content(model=GEMINI_MODEL, contents=contents, config=config)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
-
-
-def text_of(response) -> str:
-    """Text of a Gemini response ('' if it only contained tool calls)."""
-    return (response.text or "").strip()
 
 
 # ---------------------------------------------------------------------------
@@ -215,7 +130,7 @@ def run_tool(session: dict, name: str, args: dict) -> str:
     if func is None:
         return f"Error: unknown tool {name}"
     try:
-        return func(session, **(args or {}))
+        return func(session, **args)
     except Exception as e:
         return f"Error running {name}: {e}"
 
@@ -233,35 +148,12 @@ ASSISTANT_SYSTEM = (
 
 
 def run_assistant(session: dict, user_text: str) -> str:
-    """Send the user turn to Gemini and keep executing tools until it gives a final answer."""
-    history = session["history"]
-    start_len = len(history)  # so we can roll back if something fails mid-loop
-    history.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
-    try:
-        for _ in range(MAX_TOOL_ROUNDS):
-            response = gemini_call(history, ASSISTANT_SYSTEM, TOOLS)
-            calls = response.function_calls
-            if not response.candidates or not response.candidates[0].content:
-                raise HTTPException(502, "Gemini returned an empty response (possibly blocked). Try rephrasing.")
-            # Store the model turn exactly as returned (it may carry hidden
-            # "thought signatures" Gemini needs to see again on the next call).
-            history.append(response.candidates[0].content)
-            if not calls:
-                return text_of(response) or "(no reply)"
-            # Gemini asked for one or more tools: run them all and send every
-            # result back in a single turn, matched by name (and id when given).
-            results = [
-                types.Part.from_function_response(
-                    name=c.name, id=c.id, response={"result": run_tool(session, c.name, c.args)}
-                )
-                for c in calls
-            ]
-            history.append(types.Content(role="user", parts=results))
-        return "Sorry, I got stuck using my tools. Please try again."
-    except Exception:
-        # A half-finished turn would make the next request invalid.
-        del history[start_len:]
-        raise
+    """One assistant turn: Gemini + the tool loop in ai.run_tool_loop."""
+    reply = run_tool_loop(
+        session["history"], user_text, ASSISTANT_SYSTEM, TOOLS,
+        lambda name, args: run_tool(session, name, args),
+    )
+    return reply or "Sorry, I got stuck using my tools. Please try again."
 
 
 # ---------------------------------------------------------------------------

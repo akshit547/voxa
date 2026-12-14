@@ -1,0 +1,138 @@
+"""Thin wrappers around the Google Gemini API, shared by every mode.
+
+Each function turns API failures into an HTTPException with a readable message,
+which the page shows in its red error box.
+"""
+
+import os
+
+import numpy as np
+from fastapi import HTTPException
+from google import genai
+from google.genai import types
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
+MAX_TOOL_ROUNDS = 5  # safety cap on the tool-calling loop
+
+# ---------------------------------------------------------------------------
+# API client (created lazily so the server still starts without a key)
+# ---------------------------------------------------------------------------
+
+_gemini = None
+
+
+def gemini_client() -> genai.Client:
+    global _gemini
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
+        raise HTTPException(
+            500, "GEMINI_API_KEY is not set. Add it to .env locally, or to Environment settings on Render."
+        )
+    if _gemini is None:
+        _gemini = genai.Client(api_key=key)
+    return _gemini
+
+
+# ---------------------------------------------------------------------------
+# Speech-to-text, embeddings, plain LLM calls
+# ---------------------------------------------------------------------------
+
+TRANSCRIBE_PROMPT = (
+    "Transcribe this audio exactly as spoken, in its original language and script "
+    "(Hindi in Devanagari, Punjabi in Gurmukhi, English in Latin). Output only the "
+    "transcript. If there is no speech, output nothing."
+)
+
+
+def transcribe_audio(audio: bytes, prompt: str = TRANSCRIBE_PROMPT) -> str:
+    """Send WAV audio to Gemini and return the transcript.
+
+    The browser converts every recording to WAV first, because WAV is a format
+    Gemini always accepts (Chrome's native WebM is not guaranteed to be).
+    """
+    try:
+        response = gemini_client().models.generate_content(
+            model=GEMINI_MODEL,
+            contents=[types.Part.from_bytes(data=audio, mime_type="audio/wav"), prompt],
+        )
+        return (response.text or "").strip()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}")
+
+
+def embed(texts: list[str]) -> np.ndarray:
+    """Embed texts and return a matrix of L2-normalised rows.
+
+    Normalising up front means cosine similarity is just a dot product later.
+    """
+    try:
+        result = gemini_client().models.embed_content(model=EMBED_MODEL, contents=texts)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Embedding request (Gemini) failed: {e}")
+    vectors = np.array([e.values for e in result.embeddings], dtype=np.float32)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+def gemini_call(contents, system: str, tools=None):
+    """Call Gemini with a system prompt and optional tools."""
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        tools=tools,
+        # We run the tool loop ourselves (see run_tool_loop), so turn off the SDK's automatic one.
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
+    try:
+        return gemini_client().models.generate_content(model=GEMINI_MODEL, contents=contents, config=config)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
+
+
+def text_of(response) -> str:
+    """Text of a Gemini response ('' if it only contained tool calls)."""
+    return (response.text or "").strip()
+
+
+# ---------------------------------------------------------------------------
+# Tool loop (used by Assistant mode and the Enquiry agent)
+# ---------------------------------------------------------------------------
+
+def run_tool_loop(history: list, user_text: str, system: str, tools, call_tool) -> str:
+    """Send a user turn to Gemini and keep executing tools until it gives a final answer.
+
+    history:   list of Gemini Content turns, updated in place
+    call_tool: function(name, args) -> result (str or dict) that runs one tool
+    """
+    start_len = len(history)  # so we can roll back if something fails mid-loop
+    history.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
+    try:
+        for _ in range(MAX_TOOL_ROUNDS):
+            response = gemini_call(history, system, tools)
+            calls = response.function_calls
+            if not response.candidates or not response.candidates[0].content:
+                raise HTTPException(502, "Gemini returned an empty response (possibly blocked). Try rephrasing.")
+            # Store the model turn exactly as returned (it may carry hidden
+            # "thought signatures" Gemini needs to see again on the next call).
+            history.append(response.candidates[0].content)
+            if not calls:
+                return text_of(response)
+            # Gemini asked for one or more tools: run them all and send every
+            # result back in a single turn, matched by name (and id when given).
+            results = [
+                types.Part.from_function_response(
+                    name=c.name, id=c.id, response={"result": call_tool(c.name, c.args or {})}
+                )
+                for c in calls
+            ]
+            history.append(types.Content(role="user", parts=results))
+        return ""
+    except Exception:
+        # A half-finished turn would make the next request invalid.
+        del history[start_len:]
+        raise
