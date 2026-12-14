@@ -2,7 +2,8 @@
 // Enquiry mode: a hands-free "phone call" with the business's voice agent.
 //
 // Call loop:  agent speaks -> we listen until the caller stops talking
-//             -> send the audio -> agent replies -> repeat, until done.
+//             -> send the audio -> the reply streams back sentence by sentence,
+//             and each sentence is spoken as soon as it arrives -> repeat.
 //
 // Uses helpers from index.html: $, esc, addMsg, showError, clearError, api,
 // postJSON, toWav, startRecording, getStream, sleep, applyVoice, ensureAwake.
@@ -12,18 +13,20 @@
   const VAD = {
     minThreshold: 0.015,  // quietest sound that can count as speech
     speechMs: 250,        // need this much loud audio before we call it speech
-    endSilenceMs: 1300,   // caller is done after this much quiet following speech
+    endSilenceMs: 800,    // caller is done after this much quiet (was 1300; the server asks for 1400 for phone numbers)
     noSpeechMs: 9000,     // nothing at all for this long = "silence" turn
     maxTurnMs: 30000,     // hard cap on one answer
     bargeInMs: 400,       // loud audio for this long while the agent talks = interruption
   };
+  const ACK_AFTER_MS = 1500;  // no answer yet this long after the caller stopped: say "ji, ek second…"
 
   const E = {
     inCall: false, callId: null, state: 'idle', textOnly: false,
     interruptRequested: false, endTurnRequested: false, pendingText: null,
-    netErrors: 0, config: null, lastReply: '',
+    netErrors: 0, config: null, lastReply: '', endSilenceMs: VAD.endSilenceMs,
   };
   let audioCtx = null, analyser = null, levelBuf = null, noiseFloor = 0.005;
+  const now = () => performance.now();
 
   // ---------------------------------------------------------------- UI state
   const STATE_LABELS = {
@@ -31,8 +34,8 @@
     thinking: 'Thinking…', speaking: 'Speaking…', error: 'Error',
   };
   const MIC_LABELS = {
-    idle: 'Start call', connecting: '…', listening: 'Tap when done',
-    thinking: '…', speaking: 'Tap to interrupt', error: 'Start call',
+    idle: 'Start call', connecting: 'Connecting…', listening: 'Tap when done',
+    thinking: 'Thinking…', speaking: 'Tap to interrupt', error: 'Start call',
   };
 
   function setState(state, label) {
@@ -40,8 +43,10 @@
     const pill = $('callState');
     pill.className = 'pill ' + state;
     pill.textContent = label || STATE_LABELS[state];
-    if (window.currentMode() === 'enquiry') $('mic').textContent = E.inCall ? MIC_LABELS[state] : 'Start call';
-    $('mic').classList.toggle('recording', state === 'listening');
+    if (window.currentMode() === 'enquiry') {
+      $('mic').textContent = E.inCall || state === 'connecting' ? MIC_LABELS[state] : 'Start call';
+      $('mic').dataset.state = state;  // colour + animation per state (CSS)
+    }
     $('endCall').disabled = !E.inCall;
     if (state !== 'listening') $('level').style.width = '0%';
   }
@@ -68,7 +73,7 @@
       levelBuf = new Float32Array(analyser.fftSize);
       audioCtx.createMediaStreamSource(stream).connect(analyser);
     }
-    await audioCtx.resume();  // must happen inside the click, or the browser keeps it paused
+    await audioCtx.resume();  // must happen inside the tap, or the browser keeps it paused
   }
 
   // Current loudness of the microphone (root mean square of the waveform).
@@ -83,45 +88,74 @@
   const speechThreshold = () => Math.max(VAD.minThreshold, noiseFloor * 3);
 
   // ------------------------------------------------------------- speaking
-  // Speak and wait until finished. Resolves early if interrupted.
-  function speakAsync(text) {
+  // Speak one sentence and wait until it's finished. onStart fires when audio begins.
+  function speakAsync(text, onStart) {
     return new Promise((resolve) => {
-      if (!('speechSynthesis' in window) || !text) return resolve();
-      speechSynthesis.cancel();
+      if (!('speechSynthesis' in window) || !text) { onStart?.(); return resolve(); }
       const utter = new SpeechSynthesisUtterance(text);
       applyVoice(utter, text);
       // Some browsers occasionally never fire "end": never let the call hang on it.
       const timer = setTimeout(resolve, 5000 + text.length * 90);
+      utter.onstart = () => onStart?.();
       utter.onend = utter.onerror = () => { clearTimeout(timer); resolve(); };
       speechSynthesis.speak(utter);
     });
   }
 
-  // Returns true if the caller interrupted (tap, or talking over the agent).
-  async function agentSpeak(text) {
-    if (!text) return false;
-    setState('speaking');
-    let finished = false, loudMs = 0, interrupted = false;
-    speakAsync(text).then(() => { finished = true; });
+  // Voice interruption only where the checkbox is visible (it's hidden on phones: echo).
+  const bargeInAllowed = () => $('bargeIn').checked && $('bargeIn').offsetParent !== null;
+
+  // Speak one sentence; returns true if the caller interrupted (tap, typing, or talking over it).
+  async function speakInterruptible(text, onStart) {
+    let finished = false, loudMs = 0;
+    speakAsync(text, onStart).then(() => { finished = true; });
     while (!finished && E.inCall) {
       await sleep(50);
-      const bargeIn = $('bargeIn').checked && micLevel() > Math.max(0.06, noiseFloor * 8);
-      loudMs = bargeIn ? loudMs + 50 : 0;
+      loudMs = bargeInAllowed() && micLevel() > Math.max(0.06, noiseFloor * 8) ? loudMs + 50 : 0;
       if (E.interruptRequested || loudMs >= VAD.bargeInMs || E.pendingText) {
-        interrupted = true;
-        break;
+        E.interruptRequested = false;
+        window.speechSynthesis?.cancel();
+        return true;
       }
     }
-    E.interruptRequested = false;
-    window.speechSynthesis?.cancel();
-    return interrupted;
+    return false;
+  }
+
+  function pickAck() {
+    const lang = isHindi(E.lastReply) ? 'hi' : 'en';
+    const list = E.config?.acknowledgements?.[lang] || ['…'];
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  // Speak a reply while it is still streaming in. Returns true if interrupted.
+  async function speakReply(reply, marks) {
+    let next = 0, acked = false;
+    while (E.inCall) {
+      if (next < reply.sentences.length) {
+        setState('speaking');
+        const interrupted = await speakInterruptible(reply.sentences[next++], () => { marks.audioStart ??= now(); });
+        if (interrupted) return true;
+      } else if (reply.ended) {
+        return false;
+      } else if (!acked && next === 0 && marks.eos && now() - marks.eos > ACK_AFTER_MS) {
+        // Nothing to say yet: a short "ji, ek second…" so the caller knows they were heard.
+        acked = true;
+        marks.ack = now();
+        setState('speaking');
+        if (await speakInterruptible(pickAck())) return true;
+        setState('thinking');
+      } else {
+        await Promise.race([reply.changed(), sleep(100)]);
+      }
+    }
+    return false;
   }
 
   // ------------------------------------------------------------- listening
   function takeText() {
     const text = E.pendingText;
     E.pendingText = null;
-    return {type: 'text', text};
+    return {type: 'text', text, eos: now()};
   }
 
   // Record one answer. Ends on: quiet after speech, long silence, a tap, or typed text.
@@ -137,7 +171,7 @@
     let voicedMs = 0, lastVoice = 0;
     while (true) {
       await sleep(50);
-      const now = Date.now();
+      const t = Date.now();
       if (!E.inCall) { rec.stop(); return {type: 'aborted'}; }
       if (E.pendingText) { rec.stop(); return takeText(); }
 
@@ -145,31 +179,105 @@
       $('level').style.width = Math.min(100, level * 600) + '%';
       if (level > speechThreshold()) {
         voicedMs += 50;
-        lastVoice = now;
+        lastVoice = t;
       } else if (voicedMs === 0) {
         noiseFloor = noiseFloor * 0.95 + level * 0.05;  // learn the room's background noise
       }
       const heardSpeech = voicedMs >= VAD.speechMs;
       const done = E.endTurnRequested
-        || (heardSpeech && now - lastVoice > VAD.endSilenceMs)
-        || now - started > VAD.maxTurnMs;
-      if (done) return {type: 'speech', blob: await rec.stop()};
-      if (!heardSpeech && now - started > VAD.noSpeechMs) { rec.stop(); return {type: 'silence'}; }
+        || (heardSpeech && t - lastVoice > E.endSilenceMs)
+        || t - started > VAD.maxTurnMs;
+      if (done) {
+        const eos = now();  // "end of speech detected": all timings are measured from here
+        return {type: 'speech', blob: await rec.stop(), eos};
+      }
+      if (!heardSpeech && t - started > VAD.noSpeechMs) { rec.stop(); return {type: 'silence', eos: now()}; }
     }
   }
 
-  // ----------------------------------------------------------- server calls
-  async function sendTurn(heard, interrupted) {
-    const form = new FormData();
-    form.append('call_id', E.callId);
-    form.append('event', heard.type);
-    form.append('interrupted', interrupted ? 'true' : 'false');
-    if (heard.type === 'text') form.append('text', heard.text);
-    if (heard.type === 'speech') {
-      const wav = await toWav(heard.blob);
-      if (wav) form.append('audio', wav, 'answer.wav');
+  // ----------------------------------------------------- streaming the reply
+  // A reply fills up while the server streams: transcript, sentences, then "done".
+  function newReply(heard, interrupted) {
+    let waiters = [];
+    return {
+      heard, interrupted, sentences: [], final: null, ended: false, netError: null, bubble: null,
+      changed: () => new Promise(r => waiters.push(r)),
+      notify() { waiters.splice(0).forEach(w => w()); },
+    };
+  }
+
+  function handleEvent(ev, reply, marks) {
+    if (ev.type === 'transcript') {
+      const note = reply.interrupted ? ' <span class="muted">(interrupted)</span>' : '';
+      if (reply.heard.type === 'silence') addMsg('sub', '<span class="muted">(no answer)</span>');
+      else if (ev.text) addMsg('user', esc(ev.text) + note);
+      else addMsg('sub', '<span class="muted">(couldn\'t make that out)</span>');
+    } else if (ev.type === 'sentence') {
+      marks.firstSentence ??= now();
+      reply.sentences.push(ev.text);
+      reply.bubble ??= addMsg('bot', '');
+      reply.bubble.textContent += (reply.bubble.textContent ? ' ' : '') + ev.text;
+    } else if (ev.type === 'error') {
+      showError(ev.message);
+    } else if (ev.type === 'done') {
+      reply.final = ev;
     }
-    return api('/enquiry/turn', {method: 'POST', body: form});
+    reply.notify();
+  }
+
+  // POST the turn and read the NDJSON stream line by line as it arrives.
+  async function sendTurn(heard, interrupted, reply, marks) {
+    try {
+      const form = new FormData();
+      form.append('call_id', E.callId);
+      form.append('event', heard.type);
+      form.append('interrupted', interrupted ? 'true' : 'false');
+      if (heard.type === 'text') form.append('text', heard.text);
+      if (heard.type === 'speech') {
+        const wav = await toWav(heard.blob);
+        if (wav) form.append('audio', wav, 'answer.wav');
+      }
+      marks.sent = now();
+      let res;
+      try {
+        res = await fetch('/enquiry/turn', {method: 'POST', body: form});
+      } catch (e) {
+        throw Object.assign(new Error('Cannot reach the server. Check your internet connection.'), {status: 0});
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw Object.assign(new Error(data.detail || `Request failed (${res.status})`), {status: res.status});
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, {stream: true});
+        let newline;
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newline);
+          buffer = buffer.slice(newline + 1);
+          if (line.trim()) handleEvent(JSON.parse(line), reply, marks);
+        }
+      }
+    } catch (err) {
+      reply.netError = err;
+    }
+    reply.ended = true;
+    reply.notify();
+  }
+
+  // Send the browser's timings for this turn (all measured from the end of speech).
+  function reportTiming(reply, marks) {
+    const turnSeq = reply.final?.turn_seq;
+    if (!marks.eos || !turnSeq) return;
+    const since = (t) => (t ? Math.round(t - marks.eos) : null);
+    postJSON('/enquiry/timing', {
+      call_id: E.callId, turn_seq: turnSeq, prep_ms: since(marks.sent),
+      first_sentence_ms: since(marks.firstSentence), ack_ms: since(marks.ack), audio_start_ms: since(marks.audioStart),
+    }).catch(() => {});
   }
 
   // Said by the page itself when the server can't be reached.
@@ -178,6 +286,19 @@
     hi: 'माफ़ कीजिए, कनेक्शन टूट गया। क्या आप दोबारा बोल सकते हैं?',
   };
   const isHindi = (text) => /[ऀ-ॿ]/.test(text || '');
+  const fixedReply = (text, final = null) => Object.assign(newReply({}, false), {sentences: [text], ended: true, final});
+
+  // Starting a call is the first request after a cold start: retry once if the server was asleep.
+  async function startRequest() {
+    try {
+      return await postJSON('/enquiry/start', {});
+    } catch (err) {
+      if (![0, 502, 503, 504].includes(err.status)) throw err;
+      setState('connecting', 'Waking up the server…');
+      await ensureAwake();
+      return postJSON('/enquiry/start', {});
+    }
+  }
 
   // ------------------------------------------------------------- the call
   async function startCall() {
@@ -185,10 +306,8 @@
     $('feedback').classList.add('hidden');
     $('leadResult').innerHTML = '';
     log.innerHTML = '';
-    renderFields({});
-    // iOS/Safari only allow speech that starts inside a tap: say "nothing" now to unlock it.
-    if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
-    else showError('This browser cannot speak, so replies will appear as text only.');
+    renderFields({}, false, null);
+    window.unlockAudio();  // iOS/Safari: speech must first start inside a tap
 
     E.textOnly = false;
     setState('connecting');
@@ -198,11 +317,12 @@
       E.textOnly = true;
       showError(err.message.replace(/\.?$/, '.') + ' You can still type your answers below.');
     }
+    if (!('speechSynthesis' in window)) showError('This browser cannot speak, so replies will appear as text only.');
     await ensureAwake();
 
     let data;
     try {
-      data = await postJSON('/enquiry/start', {});
+      data = await startRequest();
     } catch (err) {
       setState('error');
       showError(err.message);
@@ -211,44 +331,40 @@
     E.callId = data.call_id;
     E.inCall = true;
     E.netErrors = 0;
-    let reply = data.reply, done = data.done;
-    addMsg('bot', esc(reply));
+    E.endSilenceMs = VAD.endSilenceMs;
+    addMsg('bot', esc(data.reply));
+    let reply = fixedReply(data.reply, data), marks = {};
 
     while (E.inCall) {
-      E.lastReply = reply;
-      const interrupted = await agentSpeak(reply);
-      if (done || !E.inCall) break;
-      const heard = await listenTurn();
-      if (heard.type === 'aborted' || !E.inCall) break;
+      const interrupted = await speakReply(reply, marks);
+      if (!E.inCall) break;
+      while (!reply.ended) await reply.changed();  // need the final state (fields, done) before listening
+      reportTiming(reply, marks);
+      E.lastReply = reply.sentences.join(' ') || E.lastReply;
 
-      setState('thinking');
-      let res;
-      try {
-        res = await sendTurn(heard, interrupted);
-        E.netErrors = 0;
-      } catch (err) {
+      if (reply.netError) {
+        const err = reply.netError;
         setState('error');
         showError(err.message);
-        if (err.status === 404 || err.status === 429 || ++E.netErrors >= 3) break;  // can't continue
-        reply = OFFLINE[isHindi(E.lastReply) ? 'hi' : 'en'];
+        if ([404, 409, 429].includes(err.status) || ++E.netErrors >= 3) break;  // can't continue
+        reply = fixedReply(OFFLINE[isHindi(E.lastReply) ? 'hi' : 'en']);
         continue;
       }
-      showTurn(heard, res, interrupted);
-      reply = res.reply;
-      done = res.done;
+      E.netErrors = 0;
+      const final = reply.final || {};
+      renderFields(final.fields, final.callback_mode, final.progress);
+      if (final.lead) renderLead(final.lead);
+      if (final.done) break;
+      E.endSilenceMs = final.end_silence_ms || VAD.endSilenceMs;
+
+      const heard = await listenTurn();
+      if (heard.type === 'aborted' || !E.inCall) break;
+      setState('thinking');
+      marks = {eos: heard.eos};
+      reply = newReply(heard, interrupted);
+      sendTurn(heard, interrupted, reply, marks);  // not awaited: speaking starts with the first sentence
     }
     await finishCall();
-  }
-
-  function showTurn(heard, res, interrupted) {
-    const note = interrupted ? ' <span class="muted">(interrupted)</span>' : '';
-    if (heard.type === 'silence') addMsg('sub', '<span class="muted">(no answer)</span>');
-    else if (res.transcript) addMsg('user', esc(res.transcript) + note);
-    else addMsg('sub', '<span class="muted">(couldn\'t make that out)</span>');
-    if (res.error) showError(res.error); else clearError();
-    renderFields(res.fields, res.callback_mode);
-    if (res.lead) renderLead(res.lead);
-    if (res.reply) addMsg('bot', esc(res.reply));
   }
 
   // Runs once after every call that started: tell the server, ask for feedback.
@@ -266,20 +382,24 @@
     window.speechSynthesis?.cancel();
   }
 
-  // ------------------------------------------------------------ side panel
-  function renderFields(values = {}, callbackMode = false) {
+  // ---------------------------------------------------------- details panel
+  function renderFields(values = {}, callbackMode = false, progress = null) {
     const fields = E.config?.fields || [];
     $('leadFields').innerHTML = fields.map(f =>
-      `<li><span class="muted">${esc(f.label)}</span><div>${values[f.key] ? esc(values[f.key]) : '—'}</div></li>`
+      `<li class="${values[f.key] ? 'filled' : ''}"><span class="muted">${esc(f.label)}</span><div>${values[f.key] ? esc(values[f.key]) : '—'}</div></li>`
     ).join('');
     $('callbackBadge').classList.toggle('hidden', !callbackMode);
+    const [got, total] = progress || [0, fields.length];
+    $('progressText').textContent = `${got}/${total} details collected`;
+    $('progressBar').style.width = (total ? (100 * got) / total : 0) + '%';
   }
 
   function renderLead(lead) {
-    const label = lead.lead_type === 'callback' ? 'Callback request saved' : 'Enquiry saved';
+    const label = {callback: 'Callback request saved', partial: 'Partial details saved'}[lead.lead_type] || 'Enquiry saved';
     $('leadResult').innerHTML =
       `<p>✅ ${label} (#${lead.id})</p>
        <a class="btn wa" href="${esc(lead.wa_link)}" target="_blank" rel="noopener">Send to ${esc(E.config?.business_name || 'us')} on WhatsApp</a>`;
+    $('detailsPanel').open = true;  // show the result even if the panel was collapsed
   }
 
   // -------------------------------------------------------------- feedback
@@ -325,11 +445,18 @@
     if (E.inCall) navigator.sendBeacon('/enquiry/end', new Blob([JSON.stringify({call_id: E.callId})], {type: 'application/json'}));
   });
 
-  // Load the business name and field labels from the server's config file.
+  // Load the business name, field labels, hints and privacy note from the server's config file.
   api('/enquiry/config').then(config => {
     E.config = config;
     $('enquiryTab').textContent = config.business_name + ' Enquiry';
     $('leadTitle').textContent = config.business_name + ' enquiry';
-    renderFields({});
+    $('privacy').textContent = config.privacy_note || '';
+    $('hints').innerHTML = (config.starter_hints || []).map(h =>
+      `<button type="button" class="hint">“${esc(h)}”</button>`).join('');
+    document.querySelectorAll('.hint').forEach((b, i) => b.onclick = () => {
+      $('textInput').value = config.starter_hints[i];  // handy for testing without a mic
+      $('textInput').focus();
+    });
+    renderFields({}, false, null);
   }).catch(() => {});
 })();

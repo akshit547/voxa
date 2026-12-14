@@ -2,39 +2,64 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- viewport-fit=cover: use the full screen on notched phones (we add safe-area padding below).
+     interactive-widget=resizes-content: Android Chrome shrinks the page when the keyboard opens. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f1115">
 <title>Voxa</title>
 <style>
   * { box-sizing: border-box; }
   body {
     margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     background: #0f1115; color: #e6e8eb;
+    min-height: 100vh; min-height: 100dvh;  /* dvh: the visible height on phones (100vh hides under the URL bar) */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  header { display: flex; align-items: center; gap: 24px; padding: 16px 24px; border-bottom: 1px solid #23262d; }
-  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
-  .tabs button {
-    background: none; border: 1px solid #2c3038; color: #9aa0a8; padding: 8px 16px;
-    border-radius: 999px; cursor: pointer; margin-right: 6px; font-size: 14px;
+  button, input, select, textarea { font: inherit; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid #23262d; position: relative; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: 1px; flex: none; }
+  /* Tabs scroll sideways on small screens instead of wrapping. */
+  .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button, .more-menu button {
+    background: none; border: 1px solid #2c3038; color: #9aa0a8; padding: 8px 16px; min-height: 44px;
+    border-radius: 999px; cursor: pointer; font-size: 14px; white-space: nowrap; flex: none;
   }
-  .tabs button.active { background: #4f7cff; border-color: #4f7cff; color: #fff; }
-  .layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; padding: 24px; max-width: 1200px; margin: 0 auto; }
-  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+  .tabs button.active, .more-menu button.active { background: #4f7cff; border-color: #4f7cff; color: #fff; }
+  .more-menu { position: absolute; right: 16px; top: 100%; z-index: 5; display: flex; flex-direction: column; gap: 6px;
+    background: #171a20; border: 1px solid #2c3038; border-radius: 12px; padding: 10px; min-width: 200px; }
+  .more-menu p { margin: 0 0 4px; font-size: 12px; color: #7d838c; }
+  .layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; padding: 20px; max-width: 1200px; margin: 0 auto; }
+  .layout > * { min-width: 0; }  /* let grid columns shrink to the phone's width instead of overflowing */
   .card { background: #171a20; border: 1px solid #23262d; border-radius: 12px; padding: 16px; }
   .card h2 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #9aa0a8; }
   .center { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #hint { text-align: center; max-width: 560px; }
   #mic {
-    width: 150px; height: 150px; border-radius: 50%; border: none; cursor: pointer;
-    background: #4f7cff; color: #fff; font-size: 16px; font-weight: 600;
-    box-shadow: 0 0 0 0 rgba(79,124,255,.5); user-select: none; touch-action: none;
+    width: 168px; height: 168px; border-radius: 50%; border: none; cursor: pointer; flex: none;
+    background: #4f7cff; color: #fff; font-size: 18px; font-weight: 700; padding: 12px;
+    box-shadow: 0 0 0 0 rgba(79,124,255,.5); user-select: none; -webkit-user-select: none;
+    touch-action: none; -webkit-tap-highlight-color: transparent;
   }
   #mic.recording { background: #ff4f5e; animation: pulse 1.2s infinite; }
   #mic:disabled { background: #3a3f4a; cursor: not-allowed; }
+  /* Enquiry call states: a colour and a simple animation for each. */
+  #mic[data-state="listening"] { background: #16a34a; animation: pulse-green 1.2s infinite; }
+  #mic[data-state="thinking"], #mic[data-state="connecting"] { background: #b7791f; animation: breathe 1s ease-in-out infinite; }
+  #mic[data-state="speaking"] { background: #2563eb; animation: pulse-blue 1.6s infinite; }
+  #mic[data-state="error"] { background: #dc2626; animation: shake .4s 1; }
   @keyframes pulse { 70% { box-shadow: 0 0 0 24px rgba(255,79,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,79,94,0); } }
+  @keyframes pulse-green { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.6); } 70% { box-shadow: 0 0 0 26px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  @keyframes pulse-blue { 0% { box-shadow: 0 0 0 0 rgba(96,165,250,.6); } 70% { box-shadow: 0 0 0 20px rgba(96,165,250,0); } 100% { box-shadow: 0 0 0 0 rgba(96,165,250,0); } }
+  @keyframes breathe { 50% { transform: scale(.94); } }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { #mic { animation: none !important; } }
   #status { color: #9aa0a8; font-size: 14px; min-height: 20px; }
   #error { display: none; background: #3a1519; border: 1px solid #ff4f5e; color: #ffb3b9; padding: 10px 14px; border-radius: 8px; width: 100%; }
   .row { display: flex; gap: 8px; width: 100%; }
-  input[type=text] { flex: 1; background: #0f1115; border: 1px solid #2c3038; color: #e6e8eb; padding: 10px 12px; border-radius: 8px; font-size: 15px; }
-  .btn { background: #2c3038; border: none; color: #e6e8eb; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  input[type=text] { flex: 1; min-width: 0; min-height: 44px; background: #0f1115; border: 1px solid #2c3038; color: #e6e8eb;
+    padding: 10px 12px; border-radius: 8px; font-size: 16px; /* 16px stops iPhone from zooming in on focus */ }
+  .btn { background: #2c3038; border: none; color: #e6e8eb; padding: 10px 16px; min-height: 44px; min-width: 44px; border-radius: 8px; cursor: pointer; font-size: 15px; }
   .btn:hover { background: #3a3f4a; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
   .btn.red { background: #ff4f5e; }
@@ -47,8 +72,10 @@
   .msg .en { font-size: 20px; }
   .msg details { margin-top: 6px; color: #9aa0a8; font-size: 13px; }
   .hidden { display: none !important; }
+  .muted { color: #7d838c; }
   .side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
   .side li { background: #0f1115; border: 1px solid #23262d; border-radius: 8px; padding: 8px 10px; }
+  .side li.filled { border-color: #1f5135; }
   .side .muted { color: #6b717a; font-size: 13px; }
   .badge { display: inline-block; background: #5a4410; color: #ffd27a; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase; }
   .side .card + .card { margin-top: 16px; }
@@ -62,66 +89,105 @@
   .meter { width: 160px; height: 6px; background: #23262d; border-radius: 3px; overflow: hidden; }
   #level { height: 100%; width: 0; background: #4ade80; transition: width .05s; }
   .small { font-size: 13px; color: #9aa0a8; }
-  .btn.wa { display: inline-block; background: #25d366; color: #062b14; text-decoration: none; font-weight: 600; }
-  .fb-rate { font-size: 20px; }
+  .call-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .hints { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .hints .label { font-size: 13px; color: #7d838c; align-self: center; }
+  .hint { background: #1b2130; border: 1px dashed #34405c; color: #b8c4e0; border-radius: 999px; padding: 8px 12px; min-height: 44px; cursor: pointer; font-size: 14px; }
+  #privacy { font-size: 12px; color: #7d838c; text-align: center; margin: 0; }
+  .btn.wa { display: inline-flex; align-items: center; background: #25d366; color: #062b14; text-decoration: none; font-weight: 600; }
+  .fb-rate { font-size: 22px; }
   .fb-rate.active { background: #4f7cff; }
-  textarea { width: 100%; background: #0f1115; border: 1px solid #2c3038; color: #e6e8eb; padding: 8px; border-radius: 8px; font: inherit; }
-  #waking { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: #3a2f10; color: #fde68a; padding: 10px 16px; text-align: center; font-size: 14px; }
+  textarea { width: 100%; background: #0f1115; border: 1px solid #2c3038; color: #e6e8eb; padding: 8px; border-radius: 8px; font-size: 16px; }
+  #waking { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: #3a2f10; color: #fde68a;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px; text-align: center; font-size: 14px; }
   #callbackBadge { margin-left: 6px; }
+  /* Collapsible "enquiry details" panel with a progress bar in its title. */
+  details.card > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary h2 { margin: 0; display: flex; align-items: center; }
+  details.card > summary h2::after { content: '▾'; margin-left: auto; transition: transform .2s; }
+  details.card:not([open]) > summary h2::after { transform: rotate(-90deg); }
+  details.card[open] > summary { margin-bottom: 12px; }
+  .progress { height: 6px; background: #23262d; border-radius: 3px; overflow: hidden; }
+  #progressBar { height: 100%; width: 0; background: #4ade80; transition: width .3s; }
+  #progressText { font-size: 13px; color: #9aa0a8; }
+
+  /* Phones and small tablets: one column, call panel first, details below. */
+  @media (max-width: 767px) {
+    header { padding: 10px 12px; gap: 10px; }
+    .layout { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    #mic { width: 156px; height: 156px; }
+    #log { max-height: none; }
+  }
+  /* Voice interruption is unreliable on phones (the mic hears the speaker): hide the option. */
+  @media (max-width: 767px), (pointer: coarse) { .desktop-only { display: none !important; } }
+  @media (max-width: 480px) { .wide-only { display: none; } }
 </style>
 </head>
 <body>
-<div id="waking" class="hidden">⏳ Waking up the server… Free hosting sleeps after ~15 minutes without visitors, so the first request can take up to a minute.</div>
+<div id="waking" class="hidden" role="status">⏳ Waking up the server… Free hosting sleeps after ~15 minutes without visitors, so the first request can take up to a minute.</div>
 <header>
   <h1>VOXA</h1>
-  <div class="tabs">
+  <nav class="tabs" aria-label="Modes">
     <button data-mode="enquiry" id="enquiryTab">Enquiry</button>
+    <button id="moreButton" aria-haspopup="true" aria-expanded="false">More<span class="wide-only"> (experimental)</span> ▾</button>
+  </nav>
+  <div id="moreMenu" class="more-menu hidden">
+    <p>Earlier demo modes, not part of the enquiry agent:</p>
     <button data-mode="assistant">Assistant</button>
     <button data-mode="translate">Translate</button>
     <button data-mode="meeting">Meeting</button>
   </div>
 </header>
 
-<div class="layout">
-  <div class="card center">
+<main class="layout">
+  <section class="card center" aria-label="Call">
     <div id="hint" class="muted"></div>
     <div id="meetingControls" class="row hidden" style="justify-content:center">
       <button id="startMeeting" class="btn">Start meeting</button>
       <button id="endMeeting" class="btn red" disabled>End meeting</button>
     </div>
     <div id="enquiryControls" class="center hidden">
-      <span id="callState" class="pill idle">Ready</span>
-      <div class="meter"><div id="level"></div></div>
+      <span id="callState" class="pill idle" role="status" aria-live="polite">Ready</span>
+      <div class="meter" aria-hidden="true"><div id="level"></div></div>
     </div>
     <button id="mic">Hold to talk</button>
     <div id="enquiryControls2" class="center hidden">
-      <button id="endCall" class="btn red" disabled>End call</button>
-      <label class="small"><input type="checkbox" id="bargeIn"> Interrupt by talking (best with headphones; tapping the button always works)</label>
+      <div class="call-row">
+        <button id="endCall" class="btn red" disabled>End call</button>
+        <label class="small desktop-only"><input type="checkbox" id="bargeIn"> Interrupt by talking (best with headphones; tapping the button always works)</label>
+      </div>
+      <div id="hints" class="hints" aria-label="Things to try saying"></div>
+      <p id="privacy"></p>
     </div>
     <div id="status"></div>
-    <div id="error"></div>
+    <div id="error" role="alert"></div>
     <form id="textForm" class="row">
-      <input id="textInput" type="text" placeholder="…or type here" autocomplete="off">
+      <input id="textInput" type="text" placeholder="…or type here" autocomplete="off" enterkeyhint="send">
       <button class="btn" type="submit">Send</button>
     </form>
     <div id="feedback" class="card hidden" style="width:100%">
       <h2>How was this call?</h2>
       <div class="row">
-        <button class="btn fb-rate" data-rating="up" title="Good">👍</button>
-        <button class="btn fb-rate" data-rating="down" title="Bad">👎</button>
+        <button class="btn fb-rate" data-rating="up" title="Good" aria-label="Good">👍</button>
+        <button class="btn fb-rate" data-rating="down" title="Bad" aria-label="Bad">👎</button>
       </div>
       <p><textarea id="fbComment" rows="2" maxlength="1000" placeholder="Optional comment: what went well or wrong?"></textarea></p>
       <button id="fbSend" class="btn">Send feedback</button> <span id="fbStatus" class="small"></span>
     </div>
-    <div id="log"></div>
-  </div>
+    <div id="log" aria-live="polite"></div>
+  </section>
 
-  <div class="side">
-    <div class="card enquiry-only">
-      <h2><span id="leadTitle">Enquiry</span><span id="callbackBadge" class="badge hidden">callback</span></h2>
+  <aside class="side">
+    <details id="detailsPanel" class="card enquiry-only" open>
+      <summary>
+        <h2><span id="leadTitle">Enquiry details</span><span id="callbackBadge" class="badge hidden">callback</span></h2>
+        <span id="progressText">0/7 details collected</span>
+        <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+      </summary>
       <ul id="leadFields"></ul>
       <div id="leadResult"></div>
-    </div>
+    </details>
     <div class="card assistant-only">
       <h2>Reminders</h2>
       <ul id="reminders"><li class="muted">None yet. Try "remind me to drink water in 1 minute".</li></ul>
@@ -131,8 +197,8 @@
       <p class="muted" style="margin-top:0">Mock WhatsApp/Slack. Nothing is actually sent.</p>
       <ul id="sent"><li class="muted">None yet.</li></ul>
     </div>
-  </div>
-</div>
+  </aside>
+</main>
 
 <script>
 // ---------------------------------------------------------------------------
@@ -511,7 +577,15 @@ $('textForm').onsubmit = async (e) => {
 // ---------------------------------------------------------------------------
 function switchMode(newMode) {
   mode = newMode;
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  // The experimental modes live in the "More" menu; show which one is open on its button.
+  const experimental = mode !== 'enquiry';
+  $('moreButton').classList.toggle('active', experimental);
+  $('moreButton').innerHTML = experimental ? `More: ${mode[0].toUpperCase() + mode.slice(1)} ▾`
+                                           : 'More<span class="wide-only"> (experimental)</span> ▾';
+  $('moreMenu').classList.add('hidden');
+  $('moreButton').setAttribute('aria-expanded', 'false');
+  delete mic.dataset.state;
   $('meetingControls').classList.toggle('hidden', mode !== 'meeting');
   for (const id of ['enquiryControls', 'enquiryControls2']) $(id).classList.toggle('hidden', mode !== 'enquiry');
   document.querySelectorAll('.enquiry-only').forEach(el => el.classList.toggle('hidden', mode !== 'enquiry'));
@@ -525,12 +599,45 @@ function switchMode(newMode) {
   setStatus('');
 }
 
-document.querySelectorAll('.tabs button').forEach(btn => {
+document.querySelectorAll('[data-mode]').forEach(btn => {
   btn.onclick = () => {
     if (holding || meetingRunning || window.enquiryInCall()) return; // don't switch mid-recording
     switchMode(btn.dataset.mode);
   };
 });
+$('moreButton').onclick = (e) => {
+  e.stopPropagation();
+  const open = $('moreMenu').classList.toggle('hidden') === false;
+  $('moreButton').setAttribute('aria-expanded', String(open));
+};
+document.addEventListener('click', (e) => {  // tap outside the menu closes it
+  if (!$('moreMenu').contains(e.target)) $('moreMenu').classList.add('hidden');
+});
+
+// ---------------------------------------------------------------------------
+// Mobile quirks
+// ---------------------------------------------------------------------------
+// iOS Safari / Chrome only allow speech that first starts inside a tap. Speaking a
+// silent utterance on the first tap "unlocks" it for the replies that come later.
+let audioUnlocked = false;
+window.unlockAudio = () => {
+  if (audioUnlocked || !('speechSynthesis' in window)) return;
+  const silent = new SpeechSynthesisUtterance(' ');
+  silent.volume = 0;
+  speechSynthesis.speak(silent);
+  audioUnlocked = true;
+};
+document.addEventListener('pointerdown', window.unlockAudio, {once: true, capture: true});
+
+// Keep the text box visible above the on-screen keyboard.
+const keepInputVisible = () => setTimeout(() => $('textInput').scrollIntoView({block: 'center', behavior: 'smooth'}), 300);
+$('textInput').addEventListener('focus', keepInputVisible);
+window.visualViewport?.addEventListener('resize', () => {
+  if (document.activeElement === $('textInput')) keepInputVisible();
+});
+
+// Details panel starts collapsed on phones (its title still shows "4/7 details collected").
+if (window.matchMedia('(max-width: 767px)').matches) $('detailsPanel').open = false;
 
 // ---------------------------------------------------------------------------
 // Side panels: poll reminders + simulated messages, alert when a reminder is due
