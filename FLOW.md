@@ -1,9 +1,12 @@
 # How Voxa works (request flow)
 
-There are only two code files:
+The code files:
 
-- `static/index.html`: the page. It records audio, calls the backend, shows results, and speaks replies.
-- `main.py`: the FastAPI server. It talks to Google Gemini for speech-to-text, chat with tools, translation and embeddings.
+- `static/index.html`: the page. It records audio, calls the backend, shows results, and speaks replies. Shared helpers used by every mode live here.
+- `static/enquiry.js`: the browser side of Enquiry mode (the hands-free call loop).
+- `main.py`: the FastAPI server. It wires everything together and holds the Assistant / Translate / Meeting routes.
+- `ai.py`: the Gemini wrappers (speech-to-text, LLM, embeddings) and the generic tool loop.
+- `enquiry.py`, `phone.py`, `storage.py`, `admin.py`, `guards.py`: Enquiry mode, phone-number parsing, SQLite, the admin page, and rate limiting. See section 4.
 
 ## Shared pieces
 
@@ -15,7 +18,7 @@ There are only two code files:
 
 Everything is in memory, so restarting the server clears it.
 
-**API wrappers.** Every external call goes through one small function that wraps it in `try/except` and turns failures into an `HTTPException` with a readable message:
+**API wrappers (in `ai.py`).** Every external call goes through one small function that wraps it in `try/except` and turns failures into an `HTTPException` with a readable message:
 - `transcribe_audio()`: WAV bytes → text. Gemini has no separate speech-to-text endpoint, so we send the audio to the normal model with `TRANSCRIBE_PROMPT` ("transcribe exactly, in the original script").
 - `embed()`: list of texts → matrix of normalised vectors (`EMBED_MODEL`, default `gemini-embedding-001`)
 - `gemini_call()`: one Gemini `generate_content` request with a system prompt and optional tools
@@ -37,7 +40,7 @@ The page's `api()` function reads that error's `detail` and `showError()` displa
 2. User releases. `releaseMic()` stops the recorder and gets the audio blob.
 3. Page → `POST /transcribe` with the audio. Server: `transcribe()` → `transcribe_audio()` → returns `{text}`.
 4. Page → `POST /chat` with `{session_id, message: text}` (`askAssistant()`). Server: `chat()` → `run_assistant()`.
-5. `run_assistant()` is the **tool loop**:
+5. `run_assistant()` calls `run_tool_loop()` in `ai.py`, the **tool loop**:
    - Append the user message to `history`.
    - Call Gemini with `TOOLS` (built from `FUNCTION_DECLARATIONS`) via `gemini_call()`. The SDK's automatic function calling is turned off so the loop is visible here.
    - Save the model's turn to `history` exactly as returned (it can carry hidden "thought signatures" Gemini needs on the next call).
@@ -87,3 +90,45 @@ This is chunked, not true streaming: each subtitle appears a few seconds after i
 ## Typed input
 
 The text box does whatever the current mode does with speech: assistant → `askAssistant()`, translate → `translateText()`, meeting → `askMeeting()`. It's handy for testing without a mic.
+
+## 4. Enquiry mode (Delta Trophies)
+
+The business details and the fields to collect come from `config/business.json`, loaded once at the top of `enquiry.py` (`CONFIG`, `FIELDS`).
+
+**Starting a call**
+1. User taps **Start call**. `enquiryMicTap()` → `startCall()` in `static/enquiry.js`.
+2. `startCall()` unlocks speech (iOS needs this inside the tap), calls `setupMic()` (checks the browser with `voiceProblems()`, asks for the mic via `getStream()`, and connects an `AnalyserNode` to measure loudness). If the mic fails, the call continues in **text-only** mode with a fix-it message from `micErrorMessage()`.
+3. `ensureAwake()` pings `/health` and shows the "waking up" banner if the server is slow (cold start).
+4. Page → `POST /enquiry/start` → `start_call()`: `new_call()` creates the in-memory state, `storage.create_call()` creates the database row, and the greeting from the config is returned without any LLM call.
+
+**Each turn (the loop in `startCall()`)**
+1. `agentSpeak()` speaks the reply (`speakAsync()`, voice picked by `applyVoice()`). While speaking it watches for a tap (`interruptRequested`), typed text, or (if the checkbox is on) the caller talking for 0.4 s. Any of these stops the speech, and the next turn is marked `interrupted`.
+2. `listenTurn()` records with `startRecording()` and checks `micLevel()` every 50 ms. It learns the background noise (`noiseFloor`) and ends the turn when:
+   - the caller spoke and then was quiet for 1.3 s (`speech`)
+   - nobody spoke for 9 s (`silence`)
+   - the caller tapped "Tap when done", or typed an answer (`text`)
+3. `sendTurn()` converts the audio with `toWav()` and posts `call_id`, `event`, `interrupted` and the audio or text to `POST /enquiry/turn`.
+4. Server `caller_turn()`: `read_audio()` (size limit) → `ai.transcribe_audio()` with `STT_PROMPT` (asks for digits and an `[unclear]` marker) → `handle_turn()`.
+5. `handle_turn()` decides the reply, in this order:
+   - speech-to-text failed → `technical_problem()`: fixed apology, and the call ends after 3 failures in a row
+   - `silence` → "Are you still there?" + the last question (`last_question()`); the 2nd silence ends the call via `finish()`
+   - unclear transcript (`is_unclear()`) → `register_unclear()`: re-ask twice, then switch to `callback_mode` and ask only for a phone number, then give up
+   - otherwise → `ai.run_tool_loop()` with `system_prompt(call)` (rebuilt every turn with what's collected and what's missing) and the enquiry tools
+6. The LLM's tools, all in `enquiry.py`:
+   - `tool_record_field()`: stores a detail. Phone numbers go through `normalize_indian_mobile()` in `phone.py`; an invalid one counts as unclear. It returns `read_back()` text so the agent can say the number digit by digit.
+   - `tool_mark_unclear()`: the LLM says it couldn't understand; it uses the same re-ask counter.
+   - `tool_read_back_summary()`: only works when nothing is missing; remembers the turn in `summary_turn`.
+   - `tool_save_lead()`: refuses unless the summary was read in an earlier turn AND `is_clear_yes()` approves the caller's last message. Then it calls `whatsapp_links()` and `storage.save_lead()`.
+   - `tool_end_call()`: the caller wants to stop.
+
+   Every tool call and result is logged by `run_enquiry_tool()`.
+7. Every line is logged with `storage.log_turn()`: caller turns with `stt_ms`, agent turns with `llm_ms` and `total_ms`. `payload()` builds the response: the reply, `done`, the collected `fields`, `callback_mode`, and the `lead` once it's saved.
+8. Back in the page, `showTurn()` shows the transcript and reply, `renderFields()` fills the side panel, and `renderLead()` shows the WhatsApp button. If the request itself failed (network), the page says its own "connection lost, please repeat" line, and gives up after 3 failures.
+
+**After a lead is saved:** `caller_turn()` schedules `send_webhook()` as a background task, so the reply isn't delayed. It POSTs the lead to `LEAD_WEBHOOK_URL` and records the result with `storage.set_webhook_status()`.
+
+**Ending:** the call ends when `done` is true, on **End call** (`hangUp()`), or when the tab closes (`pagehide` → `sendBeacon`). `finishCall()` posts `/enquiry/end` (`end_call()` records `user_hangup` unless another reason was already set) and shows the feedback box. `/enquiry/feedback` → `storage.set_feedback()`.
+
+**Admin (`admin.py`):** `require_admin()` checks the Basic-auth login against `ADMIN_PASSWORD`. `dashboard()` shows `storage.stats()`, `list_leads()` and `list_calls()`. `call_detail()` shows `get_turns()`, and its form posts to `review_call()`, which calls `storage.set_review()` (mark as failed + note).
+
+**Protection (`guards.py`):** `rate_limit()` is added as a dependency on every route that calls Gemini, plus `/admin`. `read_audio()` refuses uploads over 5 MB. `/health` (in `main.py`) never touches Gemini.
