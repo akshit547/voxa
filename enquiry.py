@@ -2,36 +2,43 @@
 config/business.json (Delta Trophies by default).
 
 Endpoints (all under /enquiry):
-  GET  /config    business name + field labels for the page
+  GET  /config    business name, field labels, hints, privacy note for the page
   POST /start     start a call; returns the greeting (no LLM call, so it's instant)
-  POST /turn      one caller turn in (audio, typed text or "silence"), agent reply out
+  POST /turn      one caller turn in (audio, typed text or "silence"); the reply
+                  streams back as NDJSON events: transcript, sentence..., done
+  POST /timing    the browser reports its side of the turn's timings
   POST /end       caller hung up
   POST /feedback  thumbs up/down + comment, stored with the call
 
 Who decides what:
-  - The LLM runs the conversation: wording, language, order of questions.
-  - This file enforces the rules that must never break: phone numbers are
-    validated in code, unclear speech is re-asked at most twice before falling
-    back to a callback number, and a lead is only saved after the summary was
-    read back AND the caller's next message is a clear "yes".
+  - The LLM understands the caller, extracts details (via tools) and words
+    ordinary questions. ONE streaming Gemini call per turn.
+  - This file says the things that must be exactly right, from the config, with
+    no second LLM call: phone read-back digit by digit, the summary, the next
+    question when the model said nothing, re-asks and fallbacks.
+  - Code rules the LLM can't break: phone validation, max 2 re-asks then a
+    callback number, save only after a read-back AND a clear "yes", no money
+    amounts the caller didn't say, caps on call length.
 """
 
 import json
 import os
 import re
+import threading
 import time
 import urllib.parse
 import urllib.request
 import uuid
 from time import perf_counter
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from google.genai import types
 from pydantic import BaseModel
 
 import ai
 import storage
-from guards import rate_limit, read_audio
+from guards import daily_call_limit, invented_amounts, rate_limit, read_audio
 from phone import display, normalize_indian_mobile, read_back, spoken_to_digits
 
 CONFIG_PATH = os.getenv("BUSINESS_CONFIG", "config/business.json")
@@ -41,20 +48,29 @@ FIELDS = {field["key"]: field for field in CONFIG["fields"]}
 assert "phone" in FIELDS, "config/business.json must have a field with key 'phone'"
 
 LEAD_WEBHOOK_URL = os.getenv("LEAD_WEBHOOK_URL", "")
-MAX_REASKS = 2      # unclear answers: re-ask this many times, then ask for a callback number
-MAX_SILENCES = 2    # 1st silence: "are you still there?", 2nd: end the call
-MAX_ERRORS = 3      # technical failures in a row before ending the call
-CALL_TTL = 60 * 60  # forget in-memory calls idle for an hour
+ENQUIRY_MODEL = os.getenv("ENQUIRY_MODEL", ai.GEMINI_MODEL)      # can be a faster model than other modes
+HISTORY_TURNS = int(os.getenv("ENQUIRY_HISTORY_TURNS", "6"))      # caller turns of history sent to the LLM
+MAX_OUTPUT_TOKENS = 1024        # caps cost per reply (replies are 1-2 sentences anyway)
+MAX_REASKS = 2                  # unclear answers: re-ask this many times, then ask for a callback number
+MAX_SILENCES = 2                # 1st silence: "are you still there?", 2nd: end the call
+MAX_ERRORS = 3                  # technical failures in a row before ending the call
+MAX_TURNS = int(os.getenv("CALL_MAX_TURNS", "30"))               # caps cost per call
+MAX_CALL_SECONDS = int(os.getenv("CALL_MAX_MINUTES", "10")) * 60
+CALL_TTL = 60 * 60              # forget in-memory calls idle for an hour
+PHONE_SILENCE_MS = 1400         # callers pause while saying numbers: wait longer before ending their turn
 
 router = APIRouter(prefix="/enquiry")
 
 # ---------------------------------------------------------------------------
-# Fixed phrases. Used when we must NOT depend on the LLM (it failed, or there
-# was nothing to send it). Picked in the language of the agent's last reply.
+# Fixed phrases, said without the LLM. Picked in the caller's language.
 # ---------------------------------------------------------------------------
 
 CANNED = {
     "reask": {"en": "Sorry, I couldn't hear that clearly.", "hi": "माफ़ कीजिए, आवाज़ साफ़ नहीं आई।"},
+    "phone_retry": {
+        "en": "Sorry, I didn't get the full number. Could you say it again, slowly, digit by digit?",
+        "hi": "माफ़ कीजिए, पूरा नंबर नहीं मिला। कृपया धीरे-धीरे, एक-एक अंक करके दोबारा बताइए।",
+    },
     "fallback": {
         "en": "The line isn't very clear. Could you just tell me a phone number, slowly, digit by digit? Our team will call you back.",
         "hi": "लाइन साफ़ नहीं है। कृपया अपना फ़ोन नंबर धीरे-धीरे, एक-एक अंक करके बताइए, हमारी टीम आपको वापस कॉल करेगी।",
@@ -63,21 +79,35 @@ CANNED = {
         "en": "I'm sorry, I still can't hear you clearly. Please message us on WhatsApp or try again later. Goodbye!",
         "hi": "माफ़ कीजिए, आवाज़ अब भी साफ़ नहीं आ रही। कृपया हमें WhatsApp पर मैसेज करें या थोड़ी देर बाद कॉल करें। धन्यवाद!",
     },
+    "confirm_again": {
+        "en": "Shall I save these details? Please say yes, or tell me what to change.",
+        "hi": "क्या मैं ये जानकारी सेव कर दूँ? हाँ बोलिए, या बताइए क्या बदलना है।",
+    },
+    "saved": {
+        "en": "Thank you! Our team will call you soon with the quote. Goodbye!",
+        "hi": "धन्यवाद! हमारी टीम जल्द ही आपको कोटेशन के लिए कॉल करेगी।",
+    },
+    "goodbye": {"en": "Thank you for calling. Goodbye!", "hi": "कॉल करने के लिए धन्यवाद!"},
     "still_there": {"en": "Are you still there?", "hi": "क्या आप लाइन पर हैं?"},
     "silence_end": {
         "en": "I can't hear anything, so I'll end the call now. Please call again any time. Goodbye!",
         "hi": "मुझे कुछ सुनाई नहीं दे रहा, इसलिए मैं कॉल बंद कर रही हूँ। कभी भी दोबारा कॉल करें। धन्यवाद!",
     },
-    "tech_issue": {
-        "en": "Sorry, I had a technical problem. Could you say that again?",
-        "hi": "माफ़ कीजिए, कुछ तकनीकी दिक्कत हुई। क्या आप दोबारा बोल सकते हैं?",
-    },
+    "tech_issue": {"en": "Sorry, I had a technical problem.", "hi": "माफ़ कीजिए, कुछ तकनीकी दिक्कत हुई।"},
     "tech_end": {
         "en": "Sorry, we're having technical problems. Please message us on WhatsApp or try again later.",
         "hi": "माफ़ कीजिए, अभी तकनीकी दिक्कत है। कृपया WhatsApp पर मैसेज करें या थोड़ी देर बाद कोशिश करें।",
     },
-    "goodbye": {"en": "Thank you for calling. Goodbye!", "hi": "कॉल करने के लिए धन्यवाद!"},
+    "too_long": {
+        "en": "I'll stop here. Our team will follow up using the details you shared. Goodbye!",
+        "hi": "मैं यहीं रोकती हूँ। आपने जो जानकारी दी है, उससे हमारी टीम आपसे संपर्क करेगी। धन्यवाद!",
+    },
 }
+
+# Common Hindi words written in Roman letters ("mujhe 20 trophies chahiye") = Hinglish.
+HINGLISH_WORDS = {"hai", "hain", "mujhe", "mera", "meri", "mere", "chahiye", "haan", "han", "nahi", "nahin",
+                  "ji", "ke", "liye", "ka", "ki", "kya", "aur", "bhi", "hoon", "hu", "kuch", "sab", "theek",
+                  "sahi", "bilkul", "karna", "karo", "dena", "tak", "wala", "wali", "tareekh", "abhi", "kitne"}
 
 
 def lang_of(text: str) -> str:
@@ -85,15 +115,38 @@ def lang_of(text: str) -> str:
     return "hi" if re.search(r"[ऀ-ॿ]", text or "") else "en"
 
 
-def canned(call: dict, key: str) -> str:
-    return CANNED[key][lang_of(call["last_reply"])]
+def caller_lang(text: str) -> str:
+    """The caller's language: Devanagari or Hinglish -> 'hi', otherwise 'en'."""
+    words = set(re.findall(r"[a-z]+", (text or "").lower()))
+    return "hi" if lang_of(text) == "hi" or len(words & HINGLISH_WORDS) >= 2 else "en"
+
+
+def canned(call: dict, key: str, lang: str | None = None) -> str:
+    return CANNED[key][lang or lang_of(call["last_reply"])]
 
 
 def last_question(text: str) -> str:
     """The last question in the agent's previous reply, to repeat it after a re-ask."""
-    sentences = [s.strip() for s in re.findall(r"[^.!?।]+[.!?।]?", text or "") if s.strip()]
+    sentences = split_sentences(text)
     questions = [s for s in sentences if s.endswith("?")]
     return questions[-1] if questions else (sentences[-1] if sentences else "")
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.findall(r"[^.!?।]+[.!?।]*", text or "") if s.strip()]
+
+
+def pop_sentences(buffer: str) -> tuple[list[str], str]:
+    """Complete sentences from the front of a streaming buffer, and the unfinished rest.
+
+    A sentence is complete when its punctuation is followed by a space, or when a
+    streamed chunk ends right after it (don't wait for the next chunk to start speaking).
+    """
+    done = []
+    while (match := re.search(r"[.!?।](\s+|$)", buffer)):
+        done.append(buffer[:match.start() + 1].strip())
+        buffer = buffer[match.end():]
+    return [s for s in done if s], buffer
 
 
 # Words that count as a clear "yes" / "no" when confirming the summary.
@@ -101,11 +154,11 @@ YES_WORDS = {"yes", "yeah", "yep", "yup", "ok", "okay", "correct", "right", "sur
              "perfect", "fine", "haan", "han", "ha", "haa", "haanji", "hanji", "ji", "jee", "theek", "thik",
              "sahi", "bilkul", "हाँ", "हां", "हा", "जी", "हाँजी", "हांजी", "सही", "ठीक", "बिल्कुल", "बिलकुल"}
 NO_WORDS = {"no", "not", "nope", "wrong", "change", "incorrect", "nahi", "nahin", "nai", "galat", "badlo",
-            "नहीं", "नही", "गलत", "ग़लत", "बदलो", "बदलिए"}
+            "wait", "नहीं", "नही", "गलत", "ग़लत", "बदलो", "बदलिए"}
 
 
 def is_clear_yes(text: str) -> bool:
-    words = set(re.split(r"[\s,.!?।]+", (text or "").lower()))
+    words = set(re.split(r"[\s,.!?।']+", (text or "").lower()))
     return bool(words & YES_WORDS) and not (words & NO_WORDS)
 
 
@@ -125,9 +178,13 @@ CALLS: dict[str, dict] = {}
 def new_call() -> dict:
     call = {
         "id": uuid.uuid4().hex,
-        "history": [],            # Gemini conversation
+        "started": time.time(),
+        "lock": threading.Lock(),  # one turn at a time per call
+        "history": [],            # Gemini conversation (trimmed to the last HISTORY_TURNS caller turns)
         "fields": {},             # collected details, e.g. {"name": "Ravi", "phone": "9876543210"}
+        "seq": 0,                 # every /turn request, for timings
         "turn": 0,                # caller turns sent to the LLM
+        "said": "",               # everything the caller said (amounts in it may be repeated back)
         "unclear": 0,             # unclear answers since the last good one
         "silences": 0,            # silences in a row
         "errors": 0,              # technical failures in a row
@@ -135,7 +192,7 @@ def new_call() -> dict:
         "summary_turn": None,     # turn when the summary was read back (None = not read / changed since)
         "last_reply": "",
         "last_caller": "",
-        "ending": None,           # set by a tool when the call should end after this reply
+        "ending": None,           # set when the call should end after this reply (the reason)
         "done": False,
         "lead": None,
         "touched": time.time(),
@@ -147,7 +204,8 @@ def new_call() -> dict:
 def cleanup_old_calls():
     now = time.time()
     for call_id in [cid for cid, c in CALLS.items() if now - c["touched"] > CALL_TTL]:
-        storage.end_call(call_id, "abandoned")
+        if not CALLS[call_id]["done"]:
+            finish(CALLS[call_id], "abandoned")
         del CALLS[call_id]
 
 
@@ -161,10 +219,6 @@ def display_fields(call: dict) -> dict:
     return {k: display(v) if k == "phone" else v for k, v in call["fields"].items()}
 
 
-# ---------------------------------------------------------------------------
-# The rules for unclear answers
-# ---------------------------------------------------------------------------
-
 def register_unclear(call: dict) -> str:
     """Count an unclear answer. Returns 'reask', 'fallback' or 'give_up'."""
     call["unclear"] += 1
@@ -175,11 +229,72 @@ def register_unclear(call: dict) -> str:
         call["unclear"] = 0      # the callback question gets its own 2 re-asks
         call["summary_turn"] = None
         return "fallback"
+    call["ending"] = "unclear"
     return "give_up"
 
 
 # ---------------------------------------------------------------------------
-# Tools the LLM can call
+# What the server says itself (exact, instant, no LLM)
+# ---------------------------------------------------------------------------
+
+def phone_confirm_text(number: str, lang: str) -> str:
+    if lang == "hi":
+        return f"आपका नंबर है: {read_back(number, 'hi')}। क्या यह सही है?"
+    return f"I have your number as {read_back(number, 'en')}. Is that correct?"
+
+
+def summary_text(call: dict, lang: str) -> str:
+    keys = [k for k in FIELDS if k in call["fields"] and (not call["callback_mode"] or k in ("name", "phone"))]
+    items = []
+    for k in keys:
+        label = FIELDS[k].get("label_hi", FIELDS[k]["label"]) if lang == "hi" else FIELDS[k]["label"]
+        value = read_back(call["fields"][k], lang) if k == "phone" else call["fields"][k]
+        items.append(f"{label}: {value}")
+    if lang == "hi":
+        return "एक बार दोहरा देती हूँ। " + "; ".join(items) + "। क्या सब सही है?"
+    return "Let me read that back. " + "; ".join(items) + ". Is everything correct?"
+
+
+def compose(call: dict, key: str, lang: str) -> str:
+    """Text for one of the server's own lines."""
+    if key == "phone_confirm":
+        return phone_confirm_text(call["fields"]["phone"], lang)
+    if key == "summary":
+        call["summary_turn"] = call["turn"]  # remember: the caller's NEXT message may confirm it
+        return summary_text(call, lang)
+    if key == "next":  # the next missing question, or the summary when nothing is missing
+        missing = fields_to_collect(call)
+        return compose(call, f"ask:{missing[0]}" if missing else "summary", lang)
+    if key.startswith("ask:"):
+        return FIELDS[key[4:]].get(f"ask_{lang}") or FIELDS[key[4:]]["ask_en"]
+    if key == "reask":
+        return f"{CANNED['reask'][lang]} {last_question(call['last_reply'])}"
+    return CANNED[key][lang]
+
+
+# Lines that must be said even if the model also wrote something, most important first.
+MUST_SAY = ("tech_end", "give_up", "fallback", "summary", "phone_confirm", "phone_retry", "confirm_again")
+
+
+def after_tools(call: dict, says: list[str], lang: str, model_spoke: bool) -> str:
+    """Decide the server's line after the tools ran (or '' if the model's own words are enough)."""
+    for key in MUST_SAY:
+        if key in says:
+            return compose(call, key, lang)
+    asks = [k for k in says if k.startswith("ask:")]
+    if asks:
+        return compose(call, asks[0], lang)
+    if model_spoke:
+        return ""
+    for key in ("saved", "goodbye", "reask"):
+        if key in says:
+            return compose(call, key, lang)
+    return compose(call, "next", lang)
+
+
+# ---------------------------------------------------------------------------
+# Tools the LLM can call. Each returns a result for the model, and optionally
+# "say": which of the server's own lines should be spoken (see compose()).
 # ---------------------------------------------------------------------------
 
 def tool_record_field(call: dict, field: str, value: str) -> dict:
@@ -187,7 +302,7 @@ def tool_record_field(call: dict, field: str, value: str) -> dict:
         return {"ok": False, "error": f"Unknown field. Use one of: {', '.join(FIELDS)}"}
     value = str(value).strip()
     if not value:
-        return {"ok": False, "error": "Empty value. Ask the question again."}
+        return {"ok": False, "error": "Empty value.", "say": f"ask:{field}"}
     kind = FIELDS[field].get("type", "text")
 
     if kind == "phone":
@@ -195,14 +310,13 @@ def tool_record_field(call: dict, field: str, value: str) -> dict:
         if not number:
             heard = spoken_to_digits(value)
             action = register_unclear(call)
-            return {"ok": False,
-                    "error": f"Not a valid 10-digit Indian mobile number (heard {len(heard)} digits: '{heard}').",
-                    "next": unclear_instruction(call, action, "the phone number, slowly, digit by digit")}
+            return {"ok": False, "error": f"Not a valid 10-digit Indian mobile number (heard {len(heard)} digits: '{heard}').",
+                    "say": {"reask": "phone_retry", "fallback": "fallback", "give_up": "give_up"}[action]}
         value = number
     elif kind == "integer":
         match = re.search(r"\d+", value.replace(",", ""))
         if not match or int(match.group()) <= 0:
-            return {"ok": False, "error": "Quantity must be a positive number. Pass digits, e.g. 50."}
+            return {"ok": False, "error": "Quantity must be a positive number.", "say": f"ask:{field}"}
         value = match.group()
 
     call["fields"][field] = value
@@ -211,64 +325,44 @@ def tool_record_field(call: dict, field: str, value: str) -> dict:
     result = {"ok": True, "stored": display(value) if kind == "phone" else value,
               "still_to_ask": fields_to_collect(call)}
     if kind == "phone":
-        result["read_back_en"] = read_back(value, "en")
-        result["read_back_hi"] = read_back(value, "hi")
-        result["next"] = "Read the number back digit by digit (use read_back_hi for Hindi, read_back_en for English) and ask if it is correct."
+        result["say"] = "phone_confirm"  # read back digit by digit, by the server
     return result
 
 
-def unclear_instruction(call: dict, action: str, what: str = "their answer") -> str:
-    if action == "reask":
-        return f"Politely ask the caller to repeat {what}."
-    if action == "fallback":
-        return "The line is unclear. Stop collecting other details; ask only for a callback phone number, digit by digit."
-    call["ending"] = "unclear"
-    return "Still unclear after several tries. Apologise, suggest WhatsApp or calling later, and say goodbye."
-
-
 def tool_mark_unclear(call: dict, reason: str = "") -> dict:
-    return {"next": unclear_instruction(call, register_unclear(call))}
+    action = register_unclear(call)
+    return {"ok": True, "action": action, "say": action}
 
 
 def tool_read_back_summary(call: dict) -> dict:
     missing = fields_to_collect(call)
     if missing:
-        return {"ok": False, "still_to_ask": missing, "next": "Ask for these first, one at a time."}
-    call["summary_turn"] = call["turn"]
-    details = {FIELDS[k]["label"]: v for k, v in display_fields(call).items()
-               if not call["callback_mode"] or k in ("name", "phone")}
-    return {"ok": True, "details": details,
-            "phone_read_back_en": read_back(call["fields"]["phone"], "en"),
-            "phone_read_back_hi": read_back(call["fields"]["phone"], "hi"),
-            "next": "Briefly say these details in the caller's language (phone digit by digit), then ask if everything is correct."}
+        return {"ok": False, "still_to_ask": missing}
+    return {"ok": True, "say": "summary"}
 
 
 def tool_save_lead(call: dict) -> dict:
     if call["lead"]:
-        return {"ok": True, "lead_id": call["lead"]["id"], "note": "Already saved."}
+        return {"ok": True, "lead_id": call["lead"]["id"], "note": "Already saved.", "say": "saved"}
     if fields_to_collect(call):
         return {"ok": False, "still_to_ask": fields_to_collect(call)}
     # Guard 1: the summary must have been read back in an EARLIER turn...
     if call["summary_turn"] is None or call["summary_turn"] >= call["turn"]:
-        return {"ok": False, "error": "Not saved. First call read_back_summary, say it, and wait for the caller's reply."}
+        return {"ok": False, "error": "Read the summary back first.", "say": "summary"}
     # Guard 2: ...and the caller's latest message must be a clear yes.
     if not is_clear_yes(call["last_caller"]):
-        return {"ok": False, "error": "Not saved: the caller's last message is not a clear yes. Ask them to confirm, or record the correction."}
-    lead_type = "callback" if call["callback_mode"] else "enquiry"
-    links = whatsapp_links(call, lead_type)
+        return {"ok": False, "error": "The caller has not clearly said yes.", "say": "confirm_again"}
     try:
-        lead_id = storage.save_lead(call["id"], lead_type, call["fields"], *links)
+        save_lead_record(call, "callback" if call["callback_mode"] else "enquiry")
     except Exception as e:
-        return {"ok": False, "error": f"Saving failed ({e}). Tell the caller there was a problem and ask them to message on WhatsApp."}
-    call["lead"] = {"id": lead_id, "lead_type": lead_type, "wa_link": links[0], "customer_wa_link": links[1]}
+        return {"ok": False, "error": f"Saving failed ({e})", "say": "tech_end"}
     call["ending"] = "lead_saved"
-    return {"ok": True, "lead_id": lead_id,
-            "next": "Thank the caller, say the team will contact them soon (prices etc. will be confirmed then), and say goodbye."}
+    return {"ok": True, "lead_id": call["lead"]["id"], "say": "saved"}
 
 
 def tool_end_call(call: dict, reason: str = "") -> dict:
     call["ending"] = "caller_ended"
-    return {"ok": True, "next": "Say a short, polite goodbye."}
+    return {"ok": True, "say": "goodbye"}
 
 
 ENQUIRY_TOOLS = {
@@ -282,184 +376,257 @@ ENQUIRY_TOOLS = {
 TOOL_DECLARATIONS = [
     {
         "name": "record_field",
-        "description": "Store one detail the caller gave. Call it as soon as you hear the answer.",
+        "description": "Store one detail the caller gave.",
         "parameters": {
             "type": "object",
             "properties": {
                 "field": {"type": "string", "enum": list(FIELDS)},
-                "value": {"type": "string", "description": "For phone: the caller's exact words. For quantity: digits. "
-                                                           "Optional fields the caller can't answer: 'not specified'."},
+                "value": {"type": "string", "description": "Phone: the caller's exact words. Quantity: digits. "
+                                                           "Optional detail the caller doesn't know: 'not specified'."},
             },
             "required": ["field", "value"],
         },
     },
     {
         "name": "mark_unclear",
-        "description": "Call when the caller's message is garbled, meaningless or impossible to understand, instead of guessing.",
+        "description": "The caller's message is garbled or makes no sense.",
         "parameters": {"type": "object", "properties": {"reason": {"type": "string"}}},
     },
-    {"name": "read_back_summary", "description": "When all details are collected: get the summary to read back to the caller."},
-    {"name": "save_lead", "description": "Save the enquiry. Only after the caller said yes to the summary."},
+    {"name": "read_back_summary", "description": "Everything is collected: the system reads the summary to the caller."},
+    {"name": "save_lead", "description": "The caller said yes to the summary: save the enquiry."},
     {
         "name": "end_call",
-        "description": "The caller wants to end the call without finishing the enquiry.",
+        "description": "The caller wants to stop without finishing.",
         "parameters": {"type": "object", "properties": {"reason": {"type": "string"}}},
     },
 ]
 TOOLS = [types.Tool(function_declarations=TOOL_DECLARATIONS)]
 
 
-def run_enquiry_tool(call: dict, name: str, args: dict):
+def run_enquiry_tool(call: dict, name: str, args: dict) -> dict:
     func = ENQUIRY_TOOLS.get(name)
     try:
-        result = func(call, **args) if func else {"error": f"Unknown tool {name}"}
+        result = func(call, **args) if func else {"ok": False, "error": f"Unknown tool {name}"}
     except Exception as e:
-        result = {"error": f"{name} failed: {e}"}
+        result = {"ok": False, "error": f"{name} failed: {e}"}
     storage.log_turn(call["id"], "tool", f"{name}({json.dumps(args, ensure_ascii=False)}) -> "
                                          f"{json.dumps(result, ensure_ascii=False)}")
     return result
 
 
 # ---------------------------------------------------------------------------
-# The system prompt (rebuilt every turn so it includes the current state)
+# The system prompt: short (fewer tokens = faster), rebuilt every turn with the state
 # ---------------------------------------------------------------------------
 
 def system_prompt(call: dict) -> str:
     c = CONFIG
-    field_lines = "\n".join(
-        f"- {f['key']}: {f['label']}" + ("" if f.get("required") else " (optional: the caller may not know)")
-        + (f" ({f['hint']})" if f.get("hint") else "")
-        for f in c["fields"]
-    )
-    mode = ("CALLBACK MODE: the line has been unclear. Only collect a callback phone number, read it back, "
-            "and save it once confirmed." if call["callback_mode"] else "Normal enquiry.")
-    return f"""You are {c['agent_name']}, the phone enquiry assistant of {c['business_name']}, {c['business_description']}.
-Your only job is to take an order enquiry so the team can call back with a quote.
+    fields = "; ".join(f"{f['key']}" + ("" if f.get("required") else " (optional)") + (f" ({f['hint']})" if f.get("hint") else "")
+                       for f in c["fields"])
+    mode = "CALLBACK MODE (line unclear): collect only a phone number." if call["callback_mode"] else ""
+    return f"""You are {c['agent_name']}, phone assistant of {c['business_name']}, {c['business_description']}. Take an order enquiry so the team can call back with a quote.
+Collect, in order: {fields}.
+- Call record_field for every detail you hear (several at once is fine). Phone: the caller's exact words. Quantity: digits. Optional details the caller doesn't know: "not specified".
+- After record_field, write your next short question in the same response, EXCEPT after recording the phone number: then write nothing (the system reads it back).
+- When nothing is missing, call read_back_summary and write nothing. If the caller then says yes, call save_lead and write nothing. A correction: record_field again.
+- Garbled message: mark_unclear. Caller wants to stop: end_call.
+- Reply in the caller's latest language: Hindi or Hinglish -> Hindi in Devanagari; English -> English.
+- 1-2 short spoken sentences, at most one question. No lists, markdown or emoji.
+- Never state prices, discounts, delivery dates, stock or policies. If asked: "{c['out_of_scope']}" (in the caller's language).
+- Politely decline anything unrelated to {c['business_name']}.
+{mode}
+Collected: {json.dumps(display_fields(call), ensure_ascii=False)}. Still to ask: {fields_to_collect(call)}."""
 
-Details to collect, in this order, ONE question per reply:
-{field_lines}
 
-How to work:
-- Call record_field as soon as the caller gives a detail. If they give several at once, record all of them.
-- Phone: pass the caller's exact words to record_field. Then read back the digits it returns, digit by digit, and ask if it is right.
-- Ask each optional detail once. If the caller doesn't know, record "not specified".
-- When everything is collected, call read_back_summary, say the summary, and ask if it is correct.
-- If the caller says yes, call save_lead. If they correct something, record_field the new value and read the summary back again.
-- If a message is garbled or makes no sense, call mark_unclear instead of guessing.
-- If the caller wants to stop, call end_call.
-- Always follow the "next" instruction in tool results.
+def trim_history(history: list, keep: int):
+    """Keep only the last `keep` caller turns (the system prompt carries the collected details)."""
+    starts = [i for i, c in enumerate(history) if c.role == "user" and c.parts and c.parts[0].text is not None]
+    if len(starts) > keep:
+        del history[:starts[-keep]]
 
-Rules:
-- Reply in the language of the caller's LATEST message, switching whenever they switch. Hindi or Hinglish: reply in Hindi written in Devanagari (English product words are fine). English: reply in English.
-- Your replies are spoken aloud: 1-2 short sentences, no lists, no markdown, no emoji.
-- Never state prices, discounts, delivery times, stock or policies, and never make promises. If asked, say: "{c['out_of_scope']}" (in the caller's language), then continue.
-- Politely decline anything unrelated to a {c['business_name']} enquiry.
 
-You already greeted the caller with: "{c['greeting'].format(**c)}"
-Current state: {mode} Collected so far: {json.dumps(display_fields(call), ensure_ascii=False)}. Still to ask: {fields_to_collect(call)}."""
+def guard_sentence(call: dict, sentence: str) -> str:
+    """Replace a sentence that names a money amount the caller never said."""
+    invented = invented_amounts(sentence, call["said"] + " " + " ".join(call["fields"].values()))
+    if not invented:
+        return sentence
+    storage.log_turn(call["id"], "error", f"price guard removed: {sentence}")
+    return CONFIG["out_of_scope_hi"] if lang_of(sentence) == "hi" else CONFIG["out_of_scope"]
 
 
 # ---------------------------------------------------------------------------
-# One turn of the conversation
+# One turn. A generator of events: {"type": "sentence", "text": ...} as soon as
+# each sentence is ready, then {"type": "done", ...} with the call's state.
 # ---------------------------------------------------------------------------
 
-def say(call: dict, text: str, **timing) -> str:
-    call["last_reply"] = text
-    storage.log_turn(call["id"], "agent", text, **timing)
+def speak(text: str):
+    for sentence in split_sentences(text):
+        yield {"type": "sentence", "text": sentence}
     return text
 
 
-def finish(call: dict, text: str, reason: str, **timing) -> str:
-    call["done"] = True
-    storage.end_call(call["id"], reason)
-    return say(call, text, **timing)
-
-
-def handle_turn(call: dict, event: str, transcript: str = "", interrupted: bool = False,
-                stt_ms: int | None = None, stt_error: str | None = None, started: float | None = None) -> dict:
-    """Decide the agent's reply to one caller turn. Returns the JSON sent to the page."""
+def turn_events(call: dict, event: str, transcript: str = "", interrupted: bool = False,
+                stt_ms: int | None = None, stt_error: str | None = None, started: float | None = None):
     started = started or perf_counter()
-    elapsed = lambda: int((perf_counter() - started) * 1000)
     call["touched"] = time.time()
+    call["seq"] += 1
+    timing = {"kind": "fixed", "stt_ms": stt_ms}
     if call["done"]:
-        return payload(call, "")
+        yield done_event(call, "", timing)
+        return
     storage.log_turn(call["id"], "caller", transcript, event=event, interrupted=interrupted, stt_ms=stt_ms)
 
-    # 1. Speech-to-text failed: apologise with a fixed phrase (no LLM needed).
-    if stt_error:
-        return technical_problem(call, stt_error, elapsed)
+    reply = yield from choose_reply(call, event, transcript, interrupted, stt_error, timing)
 
-    # 2. Silence: nudge once, then end the call.
+    if call["ending"] and not call["done"]:
+        finish(call, call["ending"])
+    timing["server_ms"] = int((perf_counter() - started) * 1000)
+    call["last_reply"] = reply
+    # Logging happens on the background thread: it does not delay the reply.
+    storage.log_turn(call["id"], "agent", reply, llm_ms=timing.get("llm_done_ms"), total_ms=timing["server_ms"])
+    storage.save_latency(call["id"], call["seq"], timing)
+    print(f"[latency] call {call['id'][:8]} turn {call['seq']} ({timing['kind']}): stt {timing.get('stt_ms')} | "
+          f"llm first token {timing.get('llm_first_token_ms')} | llm done {timing.get('llm_done_ms')} | "
+          f"server total {timing['server_ms']} ms")
+    yield done_event(call, reply, timing)
+
+
+def choose_reply(call, event, transcript, interrupted, stt_error, timing):
+    """The order of checks for every caller turn. Returns the full reply text."""
+    if stt_error:
+        return (yield from technical_problem(call, stt_error))
+    if call["seq"] > MAX_TURNS or time.time() - call["started"] > MAX_CALL_SECONDS:
+        call["ending"] = "too_long"   # cost cap: a partial lead is still saved if we have a phone
+        return (yield from speak(canned(call, "too_long")))
     if event == "silence":
         call["silences"] += 1
         if call["silences"] >= MAX_SILENCES:
-            return payload(call, finish(call, canned(call, "silence_end"), "silence", total_ms=elapsed()))
-        return payload(call, say(call, f"{canned(call, 'still_there')} {last_question(call['last_reply'])}",
-                                 total_ms=elapsed()))
+            call["ending"] = "silence"
+            return (yield from speak(canned(call, "silence_end")))
+        return (yield from speak(f"{canned(call, 'still_there')} {last_question(call['last_reply'])}"))
     call["silences"] = 0
-
-    # 3. Nothing intelligible: re-ask (max 2), then fall back to a callback number.
     if is_unclear(transcript):
         action = register_unclear(call)
-        if action == "give_up":
-            return payload(call, finish(call, canned(call, "give_up"), "unclear", total_ms=elapsed()))
-        if action == "fallback":
-            return payload(call, say(call, canned(call, "fallback"), total_ms=elapsed()))
-        return payload(call, say(call, f"{canned(call, 'reask')} {last_question(call['last_reply'])}",
-                                 total_ms=elapsed()))
+        return (yield from speak(compose(call, action, lang_of(call["last_reply"]))))
+    return (yield from llm_reply(call, transcript, interrupted, timing))
 
-    # 4. Normal turn: the LLM replies, using the tools above.
+
+def llm_reply(call, transcript, interrupted, timing):
+    """One streaming Gemini call; speak sentences as they arrive; run tools; add the server's line."""
     call["turn"] += 1
     call["last_caller"] = transcript
+    call["said"] += " " + transcript
     message = transcript
     if interrupted:
         message = "[The caller interrupted your previous reply, so they may not have heard all of it.] " + transcript
-    llm_start = perf_counter()
+    history = call["history"]
+    trim_history(history, HISTORY_TURNS - 1)  # -1: the turn added below is one of the N
+    start_len = len(history)
+    history.append(types.Content(role="user", parts=[types.Part.from_text(text=message)]))
+
+    timing["kind"] = "llm"
+    t0 = perf_counter()
+    spoken, buffer, parts, calls = [], "", [], []
     try:
-        reply = ai.run_tool_loop(call["history"], message, system_prompt(call), TOOLS,
-                                 lambda name, args: run_enquiry_tool(call, name, args))
+        for chunk in ai.stream_call(history, system_prompt(call), TOOLS, ENQUIRY_MODEL, MAX_OUTPUT_TOKENS):
+            timing.setdefault("llm_first_token_ms", int((perf_counter() - t0) * 1000))
+            content = chunk.candidates[0].content if chunk.candidates else None
+            for part in (content.parts if content and content.parts else []):
+                parts.append(part)  # keep every part as received (they can carry "thought signatures")
+                if part.function_call:
+                    calls.append(part.function_call)
+                elif part.text and not part.thought:
+                    buffer += part.text
+                    ready, buffer = pop_sentences(buffer)
+                    for sentence in ready:
+                        sentence = guard_sentence(call, sentence)
+                        spoken.append(sentence)
+                        yield {"type": "sentence", "text": sentence}
     except HTTPException as e:
-        return technical_problem(call, e.detail, elapsed)
+        del history[start_len:]  # a half-finished turn would make the next request invalid
+        return (yield from technical_problem(call, e.detail))
+    if buffer.strip():
+        sentence = guard_sentence(call, buffer.strip())
+        spoken.append(sentence)
+        yield {"type": "sentence", "text": sentence}
+    timing["llm_done_ms"] = int((perf_counter() - t0) * 1000)
     call["errors"] = 0
-    llm_ms = int((perf_counter() - llm_start) * 1000)
+    history.append(types.Content(role="model", parts=parts or [types.Part.from_text(text="…")]))
 
-    if call["ending"]:
-        reply = reply or canned(call, "goodbye")
-        return payload(call, finish(call, reply, call["ending"], llm_ms=llm_ms, total_ms=elapsed()))
-    reply = reply or f"{canned(call, 'reask')} {last_question(call['last_reply'])}"
-    return payload(call, say(call, reply, llm_ms=llm_ms, total_ms=elapsed()))
+    model_text = " ".join(spoken)
+    lang = lang_of(model_text) if model_text else caller_lang(transcript)
+    if not calls:
+        if model_text:
+            return model_text
+        return (yield from speak(compose(call, "reask", lang)))
+
+    results = [(c, run_enquiry_tool(call, c.name, dict(c.args or {}))) for c in calls]
+    history.append(types.Content(role="user", parts=[
+        types.Part.from_function_response(name=c.name, id=c.id, response={"result": r}) for c, r in results]))
+    says = [r["say"] for _, r in results if r.get("say")]
+    extra = after_tools(call, says, lang, model_spoke=bool(model_text))
+    # A model turn after the tool results keeps the history in Gemini's expected order.
+    history.append(types.Content(role="model", parts=[types.Part.from_text(text=extra or model_text or "…")]))
+    if extra:
+        yield from speak(extra)
+    return " ".join(t for t in (model_text, extra) if t)
 
 
-def technical_problem(call: dict, detail: str, elapsed) -> dict:
+def technical_problem(call: dict, detail: str):
     """An API call failed. Log it, apologise, and end the call if it keeps happening."""
     call["errors"] += 1
     storage.log_turn(call["id"], "error", str(detail))
+    yield {"type": "error", "message": str(detail)}
     if call["errors"] >= MAX_ERRORS:
-        return payload(call, finish(call, canned(call, "tech_end"), "error", total_ms=elapsed()), error=str(detail))
-    text = f"{canned(call, 'tech_issue')} {last_question(call['last_reply'])}"
-    return payload(call, say(call, text, total_ms=elapsed()), error=str(detail))
+        call["ending"] = "error"
+        return (yield from speak(canned(call, "tech_end")))
+    return (yield from speak(f"{canned(call, 'tech_issue')} {last_question(call['last_reply'])}"))
 
 
-def payload(call: dict, reply: str, **extra) -> dict:
+def finish(call: dict, reason: str):
+    """End the call. If we have a valid phone number but no saved lead, save a partial one."""
+    call["done"] = True
+    if not call["lead"] and "phone" in call["fields"]:
+        try:
+            save_lead_record(call, "partial")
+        except Exception as e:
+            print(f"[enquiry] partial lead not saved: {e}")
+    storage.end_call(call["id"], reason)
+
+
+def expected_silence_ms(call: dict) -> int | None:
+    """Tell the browser to wait longer for the end of speech when a phone number is coming."""
+    missing = fields_to_collect(call)
+    return PHONE_SILENCE_MS if missing and missing[0] == "phone" else None
+
+
+def done_event(call: dict, reply: str, timing: dict) -> dict:
     lead = call["lead"]
+    total = len(["phone"] if call["callback_mode"] else FIELDS)
     return {
+        "type": "done",
         "call_id": call["id"],
+        "turn_seq": call["seq"],
         "reply": reply,
         "done": call["done"],
         "fields": display_fields(call),
+        "progress": [total - len(fields_to_collect(call)), total],
         "callback_mode": call["callback_mode"],
         "lead": {"id": lead["id"], "wa_link": lead["wa_link"], "lead_type": lead["lead_type"]} if lead else None,
-        **extra,
+        "end_silence_ms": expected_silence_ms(call),
+        "timing": timing,
     }
 
 
 # ---------------------------------------------------------------------------
-# The real actions after a lead is saved: WhatsApp links + optional webhook
+# Saving a lead: SQLite + WhatsApp links + optional webhook
 # ---------------------------------------------------------------------------
 
+LEAD_TITLES = {"enquiry": "New enquiry", "callback": "Callback request (line was unclear)",
+               "partial": "Partial enquiry (call ended before confirmation)"}
+
+
 def lead_summary(call: dict, lead_type: str) -> str:
-    title = "Callback request (line was unclear)" if lead_type == "callback" else "New enquiry"
-    lines = [f"{title} for {CONFIG['business_name']}:"]
+    lines = [f"{LEAD_TITLES[lead_type]} for {CONFIG['business_name']}:"]
     lines += [f"{FIELDS[k]['label']}: {v}" for k, v in display_fields(call).items()]
     return "\n".join(lines)
 
@@ -468,18 +635,23 @@ def whatsapp_links(call: dict, lead_type: str) -> tuple[str, str]:
     """wa.me deep links: (customer -> business with the summary, business -> customer for follow-up)."""
     business_number = re.sub(r"\D", "", CONFIG.get("whatsapp_number", ""))
     to_business = f"https://wa.me/{business_number}?text={urllib.parse.quote(lead_summary(call, lead_type))}"
-    name = call["fields"].get("name", "")
-    hello = f"Hello {name}, this is {CONFIG['business_name']} about your enquiry."
+    hello = f"Hello {call['fields'].get('name', '')}, this is {CONFIG['business_name']} about your enquiry."
     to_customer = f"https://wa.me/91{call['fields']['phone']}?text={urllib.parse.quote(hello)}"
     return to_business, to_customer
 
 
+def save_lead_record(call: dict, lead_type: str):
+    links = whatsapp_links(call, lead_type)
+    lead_id = storage.save_lead(call["id"], lead_type, call["fields"], *links)
+    call["lead"] = {"id": lead_id, "lead_type": lead_type, "wa_link": links[0], "customer_wa_link": links[1]}
+    # The webhook runs on its own thread, so a slow webhook never delays the call.
+    threading.Thread(target=send_webhook, daemon=True,
+                     args=(lead_id, lead_summary(call, lead_type), display_fields(call), lead_type)).start()
+
+
 def send_webhook(lead_id: int, summary: str, fields: dict, lead_type: str):
     """POST the lead as JSON to LEAD_WEBHOOK_URL (Zapier, Make, Google Apps Script, Slack...).
-
-    Runs after the reply has been sent, so a slow webhook never delays the call.
-    "text" makes it show up directly in Slack/Google Chat incoming webhooks.
-    """
+    "text" makes it show up directly in Slack/Google Chat incoming webhooks."""
     if not LEAD_WEBHOOK_URL:
         storage.set_webhook_status(lead_id, "not configured")
         return
@@ -501,15 +673,22 @@ def send_webhook(lead_id: int, summary: str, fields: dict, lead_type: str):
 def public_config():
     """Only what the page needs. Never secrets."""
     return {"business_name": CONFIG["business_name"], "agent_name": CONFIG["agent_name"],
-            "fields": [{"key": f["key"], "label": f["label"]} for f in CONFIG["fields"]]}
+            "fields": [{"key": f["key"], "label": f["label"]} for f in CONFIG["fields"]],
+            "starter_hints": CONFIG.get("starter_hints", []), "privacy_note": CONFIG.get("privacy_note", ""),
+            "acknowledgements": CONFIG.get("acknowledgements", {})}
 
 
-@router.post("/start", dependencies=[Depends(rate_limit)])
+@router.post("/start", dependencies=[Depends(rate_limit), Depends(daily_call_limit)])
 def start_call(request: Request):
     cleanup_old_calls()
     call = new_call()
     storage.create_call(call["id"], request.headers.get("user-agent", ""))
-    return payload(call, say(call, CONFIG["greeting"].format(**CONFIG)))
+    greeting = CONFIG["greeting"].format(**CONFIG)
+    call["last_reply"] = greeting
+    storage.log_turn(call["id"], "agent", greeting)
+    event = done_event(call, greeting, {})
+    event["end_silence_ms"] = None
+    return event
 
 
 STT_PROMPT = (
@@ -522,38 +701,62 @@ STT_PROMPT = (
 
 @router.post("/turn", dependencies=[Depends(rate_limit)])
 def caller_turn(
-    background: BackgroundTasks,
     call_id: str = Form(...),
     event: str = Form("speech"),        # speech | text | silence
     text: str = Form(""),
     interrupted: bool = Form(False),
     audio: UploadFile | None = File(None),
 ):
+    """Streams NDJSON: one JSON object per line, sent the moment it's ready."""
+    started = perf_counter()
     call = CALLS.get(call_id)
     if call is None:
         raise HTTPException(404, "This call has expired (the server may have restarted). Please start a new call.")
     if event not in ("speech", "text", "silence"):
         raise HTTPException(400, "event must be speech, text or silence")
-    started = perf_counter()
-    transcript, stt_ms, stt_error = "", None, None
-    if event == "speech" and audio is not None:
-        data = read_audio(audio)
-        if len(data) >= 1000:
-            try:
-                transcript = ai.transcribe_audio(data, STT_PROMPT)
-            except HTTPException as e:
-                stt_error = e.detail
-            stt_ms = int((perf_counter() - started) * 1000)
-    elif event == "text":
-        transcript = text.strip()[:500]
+    data = read_audio(audio) if event == "speech" and audio is not None else b""  # read before streaming starts
+    if not call["lock"].acquire(blocking=False):
+        raise HTTPException(409, "The previous answer is still being processed.")
 
-    had_lead = call["lead"] is not None
-    result = handle_turn(call, event, transcript, interrupted, stt_ms, stt_error, started)
-    if call["lead"] and not had_lead:  # a lead was saved in this turn
-        lead = call["lead"]
-        background.add_task(send_webhook, lead["id"], lead_summary(call, lead["lead_type"]),
-                            display_fields(call), lead["lead_type"])
-    return {**result, "transcript": transcript, "timing": {"stt_ms": stt_ms, "total_ms": int((perf_counter() - started) * 1000)}}
+    def events():
+        try:
+            transcript, stt_ms, stt_error = text.strip()[:500] if event == "text" else "", None, None
+            if event == "speech" and len(data) >= 1000:
+                try:
+                    transcript = ai.transcribe_audio(data, STT_PROMPT)
+                except HTTPException as e:
+                    stt_error = e.detail
+                stt_ms = int((perf_counter() - started) * 1000)
+            yield {"type": "transcript", "text": transcript, "stt_ms": stt_ms}
+            yield from turn_events(call, event, transcript, interrupted, stt_ms, stt_error, started)
+        except Exception as e:  # the response has started: report errors as an event, not an HTTP status
+            storage.log_turn(call_id, "error", f"turn crashed: {e}")
+            yield {"type": "error", "message": f"Server error: {e}"}
+            yield done_event(call, "", {})
+        finally:
+            call["lock"].release()
+
+    lines = (json.dumps(e, ensure_ascii=False) + "\n" for e in events())
+    return StreamingResponse(lines, media_type="application/x-ndjson")
+
+
+class TimingIn(BaseModel):
+    call_id: str
+    turn_seq: int
+    prep_ms: int | None = None
+    first_sentence_ms: int | None = None
+    ack_ms: int | None = None
+    audio_start_ms: int | None = None
+
+
+@router.post("/timing", dependencies=[Depends(rate_limit)])
+def client_timing(body: TimingIn):
+    """The browser's half of the latency measurement (all measured from the end of speech)."""
+    values = {k: v for k, v in body.model_dump().items() if k not in ("call_id", "turn_seq") and v is not None}
+    storage.save_latency(body.call_id, body.turn_seq, values)
+    print(f"[latency] call {body.call_id[:8]} turn {body.turn_seq} browser: end of speech -> request sent "
+          f"{body.prep_ms} | first sentence {body.first_sentence_ms} | ack {body.ack_ms} | answer audio {body.audio_start_ms} ms")
+    return {"ok": True}
 
 
 class EndIn(BaseModel):
@@ -564,8 +767,9 @@ class EndIn(BaseModel):
 def end_call(body: EndIn):
     call = CALLS.get(body.call_id)
     if call and not call["done"]:
-        call["done"] = True
-    storage.end_call(body.call_id, "user_hangup")  # no-op if the call already ended
+        finish(call, "user_hangup")  # saves a partial lead if we already have a phone number
+    else:
+        storage.end_call(body.call_id, "user_hangup")  # no-op if the call already ended
     return {"ok": True}
 
 

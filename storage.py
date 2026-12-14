@@ -3,14 +3,21 @@
 Three tables:
   calls  - one row per enquiry call: start/end, why it ended, feedback, admin review
   turns  - every line of every call: caller, agent, tool calls, errors, with latency
-  leads  - confirmed enquiries, with the WhatsApp links and webhook result
+  leads  - saved enquiries (confirmed, callback or partial), WhatsApp links, webhook result
+  latency - one row per turn: how long each stage of the voice pipeline took
 
-Logging must never break a live call, so log_* functions swallow their own errors.
+Writes made during a call (log lines, timings) go through a background thread:
+the reply is sent first and the database catches up a few milliseconds later.
+Logging must never break a live call, so those writes swallow their own errors.
 """
 
+import functools
 import json
 import os
+import queue
 import sqlite3
+import statistics
+import threading
 import time
 from contextlib import contextmanager
 
@@ -52,6 +59,20 @@ CREATE TABLE IF NOT EXISTS leads (
     customer_wa_link TEXT,    -- business -> customer, for follow-up
     webhook_status TEXT
 );
+CREATE TABLE IF NOT EXISTS latency (
+    call_id TEXT,
+    seq INTEGER,              -- turn number within the call
+    kind TEXT,                -- llm (Gemini replied) or fixed (re-ask, silence, error: no LLM)
+    stt_ms INTEGER,           -- server: speech-to-text
+    llm_first_token_ms INTEGER,  -- server: LLM start -> first streamed chunk
+    llm_done_ms INTEGER,      -- server: LLM start -> stream finished
+    server_ms INTEGER,        -- server: request received -> last event sent
+    prep_ms INTEGER,          -- browser: end of speech -> request sent (WAV conversion)
+    first_sentence_ms INTEGER,   -- browser: end of speech -> first sentence received
+    ack_ms INTEGER,           -- browser: end of speech -> "ji, ek second" played (if it was)
+    audio_start_ms INTEGER,   -- browser: end of speech -> the answer starts playing
+    PRIMARY KEY (call_id, seq)
+);
 """
 
 
@@ -84,28 +105,52 @@ def ping() -> bool:
         return False
 
 
-def _safe(fn):
-    """Decorator: log and swallow storage errors so a call keeps going."""
-    def wrapper(*args, **kwargs):
+# ---------------------------------------------------------------------------
+# Background writer: one thread runs queued writes in order.
+# ---------------------------------------------------------------------------
+
+_writes: queue.Queue = queue.Queue()
+
+
+def _writer():
+    while True:
+        fn, args, kwargs = _writes.get()
         try:
-            return fn(*args, **kwargs)
-        except Exception as e:
+            fn(*args, **kwargs)
+        except Exception as e:  # never let logging break a call
             print(f"[storage] {fn.__name__} failed: {e}")
+        finally:
+            _writes.task_done()
+
+
+threading.Thread(target=_writer, daemon=True, name="db-writer").start()
+
+
+def in_background(fn):
+    """Decorator: queue this write instead of doing it now, so the reply isn't delayed."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        _writes.put((fn, args, kwargs))
     return wrapper
+
+
+def flush():
+    """Wait until every queued write is done (used before reads that must see them)."""
+    _writes.join()
 
 
 # ---------------------------------------------------------------------------
 # Writes during a call
 # ---------------------------------------------------------------------------
 
-@_safe
+@in_background
 def create_call(call_id: str, user_agent: str):
     with db() as conn:
         conn.execute("INSERT INTO calls (id, started_at, user_agent) VALUES (?, ?, ?)",
                      (call_id, time.time(), user_agent[:300]))
 
 
-@_safe
+@in_background
 def log_turn(call_id, role, text, event=None, interrupted=False, stt_ms=None, llm_ms=None, total_ms=None):
     with db() as conn:
         conn.execute(
@@ -118,7 +163,22 @@ def log_turn(call_id, role, text, event=None, interrupted=False, stt_ms=None, ll
     print(f"[call {call_id[:8]}] {role}: {text}")  # also visible in Render's log stream
 
 
-@_safe
+LATENCY_SERVER = ("kind", "stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms")
+LATENCY_CLIENT = ("prep_ms", "first_sentence_ms", "ack_ms", "audio_start_ms")
+
+
+@in_background
+def save_latency(call_id: str, seq: int, values: dict):
+    """Store timings for one turn. Called twice: by the server, then with the browser's numbers."""
+    cols = [c for c in LATENCY_SERVER + LATENCY_CLIENT if c in values]
+    with db() as conn:
+        conn.execute("INSERT INTO latency (call_id, seq) VALUES (?, ?) ON CONFLICT DO NOTHING", (call_id, seq))
+        if cols:
+            conn.execute(f"UPDATE latency SET {', '.join(c + ' = ?' for c in cols)} WHERE call_id = ? AND seq = ?",
+                         [values[c] for c in cols] + [call_id, seq])
+
+
+@in_background
 def end_call(call_id: str, reason: str):
     """Record why the call ended. Only the first reason counts."""
     with db() as conn:
@@ -127,7 +187,8 @@ def end_call(call_id: str, reason: str):
 
 
 def save_lead(call_id, lead_type, fields, wa_link, customer_wa_link) -> int:
-    """Save a confirmed lead. NOT wrapped in _safe: the agent must know if saving failed."""
+    """Save a lead right away (not in the background): the agent must know if saving failed."""
+    flush()  # make sure the call's own row exists first
     with db() as conn:
         cur = conn.execute(
             "INSERT INTO leads (call_id, created_at, lead_type, data, wa_link, customer_wa_link, webhook_status)"
@@ -138,13 +199,14 @@ def save_lead(call_id, lead_type, fields, wa_link, customer_wa_link) -> int:
         return cur.lastrowid
 
 
-@_safe
+@in_background
 def set_webhook_status(lead_id: int, status: str):
     with db() as conn:
         conn.execute("UPDATE leads SET webhook_status = ? WHERE id = ?", (status, lead_id))
 
 
 def set_feedback(call_id: str, rating: str, comment: str) -> bool:
+    flush()
     with db() as conn:
         cur = conn.execute("UPDATE calls SET feedback_rating = ?, feedback_comment = ? WHERE id = ?",
                            (rating, comment, call_id))
@@ -161,6 +223,7 @@ def set_review(call_id: str, status: str, note: str):
 # ---------------------------------------------------------------------------
 
 def list_calls(limit=200):
+    flush()
     with db() as conn:
         return conn.execute(
             """SELECT c.*,
@@ -172,13 +235,35 @@ def list_calls(limit=200):
 
 
 def get_call(call_id: str):
+    flush()
     with db() as conn:
         return conn.execute("SELECT * FROM calls WHERE id = ?", (call_id,)).fetchone()
 
 
 def get_turns(call_id: str):
+    flush()
     with db() as conn:
         return conn.execute("SELECT * FROM turns WHERE call_id = ? ORDER BY id", (call_id,)).fetchall()
+
+
+def get_latency(call_id: str):
+    flush()
+    with db() as conn:
+        return conn.execute("SELECT * FROM latency WHERE call_id = ? ORDER BY seq", (call_id,)).fetchall()
+
+
+def latency_summary() -> dict:
+    """Median and 90th percentile of each stage, over LLM turns, for /admin."""
+    flush()
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM latency WHERE kind = 'llm'").fetchall()
+    summary = {}
+    for col in ("stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "first_sentence_ms", "audio_start_ms"):
+        values = sorted(r[col] for r in rows if r[col] is not None)
+        if values:
+            summary[col] = {"median": int(statistics.median(values)),
+                            "p90": values[min(len(values) - 1, int(0.9 * len(values)))], "n": len(values)}
+    return summary
 
 
 def list_leads(limit=200):
@@ -187,6 +272,7 @@ def list_leads(limit=200):
 
 
 def stats() -> dict:
+    flush()
     with db() as conn:
         row = conn.execute(
             """SELECT COUNT(*) AS calls,

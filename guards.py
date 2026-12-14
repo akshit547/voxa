@@ -1,4 +1,4 @@
-"""Small protections for a public demo: rate limiting and upload size checks."""
+"""Small protections for a public demo: rate limits, daily call cap, upload size, invented prices."""
 
 import os
 import re
@@ -9,10 +9,8 @@ from threading import Lock
 from fastapi import HTTPException, Request, UploadFile
 
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))
+CALLS_PER_IP_PER_DAY = int(os.getenv("CALLS_PER_IP_PER_DAY", "30"))
 MAX_AUDIO_BYTES = 5 * 1024 * 1024  # ~2.5 minutes of 16 kHz WAV; real turns are far shorter
-
-_hits: dict[str, deque] = defaultdict(deque)
-_lock = Lock()
 
 
 def client_ip(request: Request) -> str:
@@ -23,25 +21,46 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def rate_limit(request: Request):
-    """FastAPI dependency: allow RATE_LIMIT_PER_MIN requests per IP per rolling minute.
+class Limiter:
+    """At most `limit` requests per IP in a rolling window of `seconds`.
 
     In memory, so it resets on restart and is per server process. That's enough
     to stop one browser (or script) from burning the free Gemini quota.
     """
-    now = time.monotonic()
-    ip = client_ip(request)
-    with _lock:
-        hits = _hits[ip]
-        while hits and now - hits[0] > 60:
-            hits.popleft()
-        if len(hits) >= RATE_LIMIT_PER_MIN:
-            raise HTTPException(429, "Too many requests from your connection. Please wait a minute and try again.",
-                                headers={"Retry-After": "60"})
-        hits.append(now)
-        if len(_hits) > 10_000:  # forget idle IPs so memory can't grow forever
-            for key in [k for k, v in _hits.items() if not v]:
-                del _hits[key]
+
+    def __init__(self, limit: int, seconds: int, message: str):
+        self.limit, self.seconds, self.message = limit, seconds, message
+        self.hits: dict[str, deque] = defaultdict(deque)
+        self.lock = Lock()
+
+    def check(self, request: Request):
+        now = time.monotonic()
+        ip = client_ip(request)
+        with self.lock:
+            hits = self.hits[ip]
+            while hits and now - hits[0] > self.seconds:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                raise HTTPException(429, self.message, headers={"Retry-After": str(self.seconds)})
+            hits.append(now)
+            if len(self.hits) > 10_000:  # forget idle IPs so memory can't grow forever
+                for key in [k for k, v in self.hits.items() if not v]:
+                    del self.hits[key]
+
+
+per_minute = Limiter(RATE_LIMIT_PER_MIN, 60, "Too many requests from your connection. Please wait a minute and try again.")
+calls_per_day = Limiter(CALLS_PER_IP_PER_DAY, 24 * 3600, "Daily call limit reached for this connection. Please try again tomorrow.")
+_hits = per_minute.hits  # kept for tests that reset the limiter
+
+
+def rate_limit(request: Request):
+    """FastAPI dependency for every route that costs Gemini quota."""
+    per_minute.check(request)
+
+
+def daily_call_limit(request: Request):
+    """FastAPI dependency for starting a call: caps cost per visitor per day."""
+    calls_per_day.check(request)
 
 
 def read_audio(upload: UploadFile) -> bytes:

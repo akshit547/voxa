@@ -5,6 +5,7 @@ which the page shows in its red error box.
 """
 
 import os
+import time
 
 import numpy as np
 from fastapi import HTTPException
@@ -45,22 +46,33 @@ TRANSCRIBE_PROMPT = (
 )
 
 
+def is_overloaded(error: Exception) -> bool:
+    """Google's "503 high demand" is usually gone a moment later, so it is worth one retry.
+    Quota errors (429) are not retried: retrying only burns more quota."""
+    text = str(error)
+    return "503" in text or "UNAVAILABLE" in text or "overloaded" in text.lower()
+
+
 def transcribe_audio(audio: bytes, prompt: str = TRANSCRIBE_PROMPT) -> str:
     """Send WAV audio to Gemini and return the transcript.
 
     The browser converts every recording to WAV first, because WAV is a format
     Gemini always accepts (Chrome's native WebM is not guaranteed to be).
     """
-    try:
-        response = gemini_client().models.generate_content(
-            model=GEMINI_MODEL,
-            contents=[types.Part.from_bytes(data=audio, mime_type="audio/wav"), prompt],
-        )
-        return (response.text or "").strip()
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}")
+    for attempt in (1, 2):
+        try:
+            response = gemini_client().models.generate_content(
+                model=GEMINI_MODEL,
+                contents=[types.Part.from_bytes(data=audio, mime_type="audio/wav"), prompt],
+            )
+            return (response.text or "").strip()
+        except HTTPException:
+            raise
+        except Exception as e:
+            if attempt == 1 and is_overloaded(e):
+                time.sleep(0.4)
+                continue
+            raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}")
 
 
 def embed(texts: list[str]) -> np.ndarray:
@@ -92,6 +104,41 @@ def gemini_call(contents, system: str, tools=None):
         raise
     except Exception as e:
         raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
+
+
+def stream_call(contents, system: str, tools=None, model: str | None = None, max_tokens: int | None = None):
+    """Streaming Gemini call: yields response chunks as they arrive, so the
+    first sentence can be spoken while the rest is still being written.
+
+    Retries once on "503 high demand", but only before anything arrived, so a
+    sentence is never sent twice.
+    """
+    config = types.GenerateContentConfig(
+        system_instruction=system,
+        tools=tools,
+        max_output_tokens=max_tokens,
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
+    for attempt in (1, 2):
+        try:
+            stream = gemini_client().models.generate_content_stream(
+                model=model or GEMINI_MODEL, contents=contents, config=config)
+            first = next(stream, None)
+            break
+        except HTTPException:
+            raise
+        except Exception as e:
+            if attempt == 1 and is_overloaded(e):
+                time.sleep(0.4)
+                continue
+            raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
+    if first is None:
+        return
+    yield first
+    try:
+        yield from stream
+    except Exception as e:
+        raise HTTPException(502, f"LLM (Gemini) stream failed: {e}")
 
 
 def text_of(response) -> str:

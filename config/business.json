@@ -4,18 +4,41 @@
   "agent_name": "Asha",
   "whatsapp_number": "",
   "greeting": "नमस्ते! {business_name} में आपका स्वागत है। मैं {agent_name} हूँ, आप हिंदी या English में बात कर सकते हैं। सबसे पहले, आपका नाम क्या है?",
-  "out_of_scope": "Prices, discounts, delivery dates and policies will be confirmed by our team when they call you back.",
+  "out_of_scope": "Prices, discounts and delivery dates will be confirmed by our team when they call you back.",
+  "out_of_scope_hi": "कीमत, डिस्काउंट और डिलीवरी की तारीख हमारी टीम आपको कॉल करके कन्फ़र्म करेगी।",
+  "privacy_note": "Your voice and details are saved to help Delta Trophies follow up.",
+  "starter_hints": [
+    "mujhe 20 trophies chahiye next week ke liye",
+    "I need 50 medals for a school sports day",
+    "मुझे ऑफिस इवेंट के लिए 15 मोमेंटो चाहिए"
+  ],
+  "acknowledgements": {
+    "en": ["Okay…", "One moment…", "Got it…", "Sure…"],
+    "hi": ["जी…", "जी, एक सेकंड…", "अच्छा…", "ठीक है…"]
+  },
   "fields": [
-    {"key": "name", "label": "Name", "required": true},
-    {"key": "phone", "label": "Phone", "type": "phone", "required": true},
-    {"key": "product", "label": "Product type", "required": true,
-     "hint": "e.g. trophy, medal, memento, shield, plaque, cup"},
-    {"key": "quantity", "label": "Quantity", "type": "integer", "required": true},
-    {"key": "deadline", "label": "Event / deadline", "required": true,
-     "hint": "the event name and/or the date they need it by"},
-    {"key": "engraving", "label": "Engraving / custom text", "required": false,
-     "hint": "text, logo or names to engrave; the caller may not know yet"},
-    {"key": "budget", "label": "Budget", "required": false,
-     "hint": "approximate budget per piece or total; the caller may not know"}
+    {"key": "name", "label": "Name", "label_hi": "नाम", "required": true,
+     "ask_en": "May I have your name?", "ask_hi": "आपका नाम क्या है?"},
+    {"key": "phone", "label": "Phone", "label_hi": "फ़ोन", "type": "phone", "required": true,
+     "ask_en": "What is your phone number? Please say it digit by digit.",
+     "ask_hi": "आपका फ़ोन नंबर क्या है? एक-एक अंक करके बताइए।"},
+    {"key": "product", "label": "Product type", "label_hi": "प्रोडक्ट", "required": true,
+     "hint": "e.g. trophy, medal, memento, shield, plaque, cup",
+     "ask_en": "Which product do you need: trophy, medal, memento, shield or something else?",
+     "ask_hi": "आपको कौन सा प्रोडक्ट चाहिए: ट्रॉफी, मेडल, मोमेंटो, शील्ड या कुछ और?"},
+    {"key": "quantity", "label": "Quantity", "label_hi": "मात्रा", "type": "integer", "required": true,
+     "ask_en": "How many pieces do you need?", "ask_hi": "आपको कितने पीस चाहिए?"},
+    {"key": "deadline", "label": "Event / deadline", "label_hi": "इवेंट / तारीख", "required": true,
+     "hint": "the event name and/or the date they need it by",
+     "ask_en": "What is the event, and by which date do you need them?",
+     "ask_hi": "यह किस इवेंट के लिए है, और आपको किस तारीख तक चाहिए?"},
+    {"key": "engraving", "label": "Engraving / custom text", "label_hi": "लिखवाना / एंग्रेविंग", "required": false,
+     "hint": "text, logo or names to engrave; the caller may not know yet",
+     "ask_en": "Would you like any engraving or custom text? It's fine if you haven't decided.",
+     "ask_hi": "क्या आप इन पर कुछ लिखवाना चाहते हैं? अभी तय नहीं है तो कोई बात नहीं।"},
+    {"key": "budget", "label": "Budget", "label_hi": "बजट", "required": false,
+     "hint": "approximate budget per piece or total; the caller may not know",
+     "ask_en": "Do you have a rough budget in mind? It's okay if not.",
+     "ask_hi": "क्या आपका कोई अंदाज़न बजट है? न हो तो भी कोई बात नहीं।"}
   ]
 }

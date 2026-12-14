@@ -1,9 +1,10 @@
 """Conversation rules of the enquiry agent, tested with a scripted fake LLM.
 
 Run with: python -m unittest discover tests
-No API key or network needed: ai.gemini_call is replaced by a script.
+No API key or network needed: ai.stream_call is replaced by a script.
 """
 
+import json
 import os
 import tempfile
 import unittest
@@ -25,40 +26,34 @@ from main import app
 storage.init()
 
 
-def model_turn(*items):
-    """A fake Gemini response: ("call", name, args) for tool calls, or a plain string for text."""
+def chunk(*items):
+    """One streamed Gemini chunk: ("call", name, args) for tool calls, or a string for text."""
     parts = [types.Part.from_function_call(name=i[1], args=i[2]) if isinstance(i, tuple)
              else types.Part.from_text(text=i) for i in items]
     return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=parts))])
 
 
 class FakeLLM:
-    """Pops one scripted response per Gemini call and records what it was sent."""
-    def __init__(self, *responses):
-        self.responses = list(responses)
-        self.prompts = []
+    """Each entry is one Gemini call: a list of chunks to stream, or an exception to raise."""
+    def __init__(self, *calls):
+        self.calls = list(calls)
+        self.prompts, self.chunks_sent, self.count = [], 0, 0
 
-    def __call__(self, contents, system, tools=None):
+    def __call__(self, contents, system, tools=None, model=None, max_tokens=None):
+        self.count += 1
         self.prompts.append(contents[-1])
-        item = self.responses.pop(0)
+        item = self.calls.pop(0)
         if isinstance(item, Exception):
             raise item
-        return item
+        for c in (item if isinstance(item, list) else [item]):
+            self.chunks_sent += 1
+            yield c
 
 
-def use_llm(*responses):
-    fake = FakeLLM(*responses)
-    ai.gemini_call = fake
+def use_llm(*calls):
+    fake = FakeLLM(*calls)
+    ai.stream_call = fake
     return fake
-
-
-ALL_FIELDS = [
-    ("call", "record_field", {"field": "product", "value": "trophy"}),
-    ("call", "record_field", {"field": "quantity", "value": "50"}),
-    ("call", "record_field", {"field": "deadline", "value": "annual day, 20 Jan"}),
-    ("call", "record_field", {"field": "engraving", "value": "Best Player 2026"}),
-    ("call", "record_field", {"field": "budget", "value": "not specified"}),
-]
 
 
 def make_call():
@@ -68,54 +63,134 @@ def make_call():
 
 
 def turn(call, text, **kw):
-    return enquiry.handle_turn(call, kw.pop("event", "text"), text, **kw)
+    """Run one turn and return the final 'done' event, plus the spoken sentences and any error."""
+    events = list(enquiry.turn_events(call, kw.pop("event", "text"), text, **kw))
+    done = events[-1]
+    done["sentences"] = [e["text"] for e in events if e["type"] == "sentence"]
+    done["error"] = next((e["message"] for e in events if e["type"] == "error"), None)
+    return done
+
+
+DETAILS = [
+    ("call", "record_field", {"field": "product", "value": "trophy"}),
+    ("call", "record_field", {"field": "quantity", "value": "50"}),
+    ("call", "record_field", {"field": "deadline", "value": "annual day, 20 Jan"}),
+    ("call", "record_field", {"field": "engraving", "value": "Best Player 2026"}),
+    ("call", "record_field", {"field": "budget", "value": "500 rupees each"}),
+]
+FULL = {"name": "A", "phone": "9876543210", "product": "medal", "quantity": "10", "deadline": "Friday",
+        "engraving": "none", "budget": "not specified"}
 
 
 class HappyPath(unittest.TestCase):
-    def test_full_enquiry_is_saved_only_after_yes(self):
+    def test_full_enquiry_one_llm_call_per_turn(self):
         call = make_call()
-        use_llm(
-            model_turn(("call", "record_field", {"field": "name", "value": "Ravi"})), model_turn("Thanks Ravi, your phone number?"),
-            model_turn(("call", "record_field", {"field": "phone", "value": "nau aath saat chhe paanch chaar teen do ek shunya"})),
-            model_turn("That's nine eight seven six five, four three two one zero. Correct?"),
-            model_turn(*ALL_FIELDS), model_turn(("call", "read_back_summary", {})),
-            # The LLM tries to save in the same turn as the read-back: must be refused.
-            model_turn(("call", "save_lead", {})), model_turn("Here is your summary... Is everything correct?"),
-            model_turn(("call", "save_lead", {})), model_turn("Thank you! Our team will call you. Goodbye!"),
+        fake = use_llm(
+            chunk(("call", "record_field", {"field": "name", "value": "Ravi"}), "Thanks Ravi. What's your phone number?"),
+            chunk(("call", "record_field", {"field": "phone", "value": "nau aath saat chhe paanch chaar teen do ek shunya"})),
+            chunk("Which product do you need?"),
+            # The model tries to save in the same turn as the read-back: must be refused.
+            chunk(*DETAILS, ("call", "read_back_summary", {}), ("call", "save_lead", {})),
+            chunk(("call", "save_lead", {})),
         )
-        turn(call, "My name is Ravi")
-        self.assertEqual(call["fields"]["name"], "Ravi")
-        turn(call, "nau aath saat chhe paanch chaar teen do ek shunya")
+        r = turn(call, "My name is Ravi")
+        self.assertEqual(r["sentences"], ["Thanks Ravi.", "What's your phone number?"])
+
+        r = turn(call, "nau aath saat chhe paanch chaar teen do ek shunya")
         self.assertEqual(call["fields"]["phone"], "9876543210")
+        # Read back digit by digit by the server, not by the model:
+        self.assertIn("nine eight seven six five, four three two one zero", r["reply"])
+        self.assertEqual(r["end_silence_ms"], None)
 
-        result = turn(call, "50 trophies for annual day on 20 Jan, engraving Best Player 2026, budget not sure")
+        turn(call, "yes")
+        r = turn(call, "50 trophies for annual day on 20 Jan, engraving Best Player 2026, 500 rupees each")
         self.assertIsNone(call["lead"], "save_lead in the same turn as the read-back must be refused")
-        self.assertFalse(result["done"])
+        self.assertIn("Let me read that back", r["reply"])
+        self.assertIn("Quantity: 50", r["reply"])
+        self.assertEqual(r["progress"], [7, 7])
 
-        result = turn(call, "Haan, sab sahi hai")
-        self.assertTrue(result["done"])
-        self.assertEqual(result["lead"]["lead_type"], "enquiry")
-        text = urllib.parse.unquote(result["lead"]["wa_link"])
-        self.assertIn("Phone: 98765 43210", text)
-        self.assertIn("Quantity: 50", text)
+        r = turn(call, "Haan, sab sahi hai")
+        self.assertTrue(r["done"])
+        self.assertEqual(r["lead"]["lead_type"], "enquiry")
+        self.assertIn("Phone: 98765 43210", urllib.parse.unquote(r["lead"]["wa_link"]))
+        self.assertEqual(fake.count, 5, "exactly one Gemini call per turn")
         self.assertEqual(storage.get_call(call["id"])["end_reason"], "lead_saved")
-        self.assertEqual(len(storage.list_leads()), 1)
+
+    def test_first_sentence_is_sent_before_the_stream_ends(self):
+        call = make_call()
+        fake = use_llm([chunk("Thanks Ra"), chunk("vi. What is"), chunk(" your number?")])
+        events = enquiry.turn_events(call, "text", "I am Ravi")
+        first = next(e for e in events if e["type"] == "sentence")
+        self.assertEqual(first["text"], "Thanks Ravi.")
+        self.assertLess(fake.chunks_sent, 3, "spoken before the last chunk arrived")
+        rest = [e for e in events if e["type"] == "sentence"]
+        self.assertEqual(rest[0]["text"], "What is your number?")
 
     def test_save_refused_when_caller_says_no(self):
         call = make_call()
-        call["fields"] = {"name": "A", "phone": "9876543210", "product": "medal", "quantity": "10",
-                          "deadline": "Friday", "engraving": "none", "budget": "not specified"}
-        use_llm(model_turn(("call", "read_back_summary", {})), model_turn("Is this correct?"),
-                model_turn(("call", "save_lead", {})), model_turn("Sorry, what should I change?"))
-        turn(call, "what are the details?")
-        turn(call, "No, quantity is wrong")
+        call["fields"] = dict(FULL)
+        call["summary_turn"] = 0
+        use_llm(chunk(("call", "save_lead", {})))
+        r = turn(call, "No, quantity is wrong")
         self.assertIsNone(call["lead"])
+        self.assertIn("tell me what to change", r["reply"])
+
+    def test_hindi_phone_read_back(self):
+        call = make_call()
+        use_llm(chunk(("call", "record_field", {"field": "phone", "value": "नौ आठ सात छह पाँच चार तीन दो एक शून्य"})))
+        r = turn(call, "मेरा नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है")
+        self.assertIn("नौ आठ सात छह पाँच, चार तीन दो एक शून्य", r["reply"])
 
     def test_interruption_is_passed_to_llm(self):
         call = make_call()
-        fake = use_llm(model_turn("Sure."))
+        fake = use_llm(chunk("Sure."))
         turn(call, "wait", interrupted=True)
         self.assertIn("interrupted", fake.prompts[0].parts[0].text)
+
+    def test_model_silent_after_tool_asks_next_question_from_config(self):
+        call = make_call()
+        use_llm(chunk(("call", "record_field", {"field": "name", "value": "Ravi"})))
+        r = turn(call, "I'm Ravi")
+        self.assertEqual(r["reply"], "What is your phone number? Please say it digit by digit.")
+        self.assertEqual(r["end_silence_ms"], enquiry.PHONE_SILENCE_MS, "waits longer while a phone number is coming")
+
+
+class Trust(unittest.TestCase):
+    def test_invented_price_is_replaced(self):
+        call = make_call()
+        use_llm(chunk("Each trophy costs ₹450. What is your name?"))
+        r = turn(call, "how much is a trophy?")
+        self.assertNotIn("450", r["reply"])
+        self.assertIn("confirmed by our team", r["reply"])
+
+    def test_callers_own_budget_can_be_repeated(self):
+        call = make_call()
+        use_llm(chunk("Okay, 800 rupees per piece. Any engraving?"))
+        r = turn(call, "budget 800 rupees per piece")
+        self.assertIn("800 rupees", r["reply"])
+
+    def test_partial_lead_saved_when_call_drops(self):
+        call = make_call()
+        call["fields"] = {"name": "Ravi", "phone": "9876543210"}
+        turn(call, "", event="silence")
+        r = turn(call, "", event="silence")
+        self.assertTrue(r["done"])
+        self.assertEqual(r["lead"]["lead_type"], "partial")
+
+    def test_turn_cap_ends_call(self):
+        call = make_call()
+        call["seq"] = enquiry.MAX_TURNS
+        r = turn(call, "hello")
+        self.assertTrue(r["done"])
+        self.assertEqual(storage.get_call(call["id"])["end_reason"], "too_long")
+
+    def test_history_is_trimmed(self):
+        call = make_call()
+        use_llm(*[chunk(f"Reply {i}.") for i in range(10)])
+        for i in range(10):
+            turn(call, f"message {i}")
+        caller_turns = [c for c in call["history"] if c.role == "user"]
+        self.assertLessEqual(len(caller_turns), enquiry.HISTORY_TURNS)
 
 
 class Robustness(unittest.TestCase):
@@ -129,17 +204,17 @@ class Robustness(unittest.TestCase):
         r3 = turn(call, "(background noise)", event="speech")
         self.assertTrue(r3["callback_mode"])
         self.assertIn("phone number", r3["reply"])
+        self.assertEqual(r3["progress"], [0, 1])
         for _ in range(2):
             self.assertFalse(turn(call, "", event="speech")["done"])
-        last = turn(call, "", event="speech")
-        self.assertTrue(last["done"])
+        self.assertTrue(turn(call, "", event="speech")["done"])
         self.assertEqual(storage.get_call(call["id"])["end_reason"], "unclear")
 
-    def test_invalid_phone_counts_as_unclear(self):
+    def test_invalid_phone_counts_as_unclear_and_is_reasked(self):
         call = make_call()
-        result = enquiry.tool_record_field(call, "phone", "nine eight seven")
-        self.assertFalse(result["ok"])
-        self.assertIn("3 digits", result["error"])
+        use_llm(chunk(("call", "record_field", {"field": "phone", "value": "nine eight seven"})))
+        r = turn(call, "nine eight seven")
+        self.assertIn("didn't get the full number", r["reply"])
         self.assertEqual(call["unclear"], 1)
 
     def test_silence_nudges_then_ends(self):
@@ -161,25 +236,42 @@ class Robustness(unittest.TestCase):
         self.assertEqual(call["history"], [])  # failed turns are rolled back
         self.assertEqual(storage.get_call(call["id"])["error_count"], 3)
 
+    def test_language_detection(self):
+        self.assertEqual(enquiry.caller_lang("mujhe 20 trophies chahiye"), "hi")
+        self.assertEqual(enquiry.caller_lang("मुझे मेडल चाहिए"), "hi")
+        self.assertEqual(enquiry.caller_lang("I need 20 trophies"), "en")
+
     def test_yes_detection(self):
         for text in ["yes", "Haan ji", "हाँ, सही है।", "that's right", "bilkul theek"]:
             self.assertTrue(enquiry.is_clear_yes(text), text)
-        for text in ["no", "haan but change the quantity", "नहीं", "", "what?"]:
+        for text in ["no", "haan but change the quantity", "नहीं", "", "what?", "No wait, make it 70"]:
             self.assertFalse(enquiry.is_clear_yes(text), text)
+
+
+def ndjson(response):
+    return [json.loads(line) for line in response.text.splitlines() if line.strip()]
 
 
 class Http(unittest.TestCase):
     def setUp(self):
-        guards._hits.clear()
+        guards.per_minute.hits.clear()
+        guards.calls_per_day.hits.clear()
         self.client = TestClient(app)
 
-    def test_start_turn_end_feedback(self):
+    def test_start_turn_timing_end_feedback(self):
         start = self.client.post("/enquiry/start").json()
         self.assertIn("Delta Trophies", start["reply"])
-        use_llm(model_turn("Nice to meet you. Your phone number?"))
-        r = self.client.post("/enquiry/turn", data={"call_id": start["call_id"], "event": "text", "text": "I am Ravi"}).json()
-        self.assertEqual(r["transcript"], "I am Ravi")
-        self.assertIn("total_ms", r["timing"])
+        use_llm(chunk("Nice to meet you. Your phone number?"))
+        r = self.client.post("/enquiry/turn", data={"call_id": start["call_id"], "event": "text", "text": "I am Ravi"})
+        self.assertEqual(r.headers["content-type"], "application/x-ndjson")
+        events = ndjson(r)
+        self.assertEqual([e["type"] for e in events], ["transcript", "sentence", "sentence", "done"])
+        done = events[-1]
+        self.assertIn("llm_first_token_ms", done["timing"])
+        self.client.post("/enquiry/timing", json={"call_id": start["call_id"], "turn_seq": done["turn_seq"],
+                                                  "prep_ms": 120, "first_sentence_ms": 900, "audio_start_ms": 1000})
+        row = storage.get_latency(start["call_id"])[0]
+        self.assertEqual((row["kind"], row["audio_start_ms"]), ("llm", 1000))
         self.client.post("/enquiry/end", json={"call_id": start["call_id"]})
         self.assertEqual(storage.get_call(start["call_id"])["end_reason"], "user_hangup")
         ok = self.client.post("/enquiry/feedback", json={"call_id": start["call_id"], "rating": "down", "comment": "slow"})
@@ -187,20 +279,36 @@ class Http(unittest.TestCase):
         roles = [t["role"] for t in storage.get_turns(start["call_id"])]
         self.assertEqual(roles, ["agent", "caller", "agent"])
 
-    def test_expired_call_and_health(self):
+    def test_expired_busy_and_health(self):
         r = self.client.post("/enquiry/turn", data={"call_id": "nope", "event": "text", "text": "hi"})
         self.assertEqual(r.status_code, 404)
+        call = make_call()
+        call["lock"].acquire()
+        r = self.client.post("/enquiry/turn", data={"call_id": call["id"], "event": "text", "text": "hi"})
+        self.assertEqual(r.status_code, 409)
         self.assertEqual(self.client.get("/health").json()["status"], "ok")
 
-    def test_rate_limit(self):
-        codes = [self.client.post("/enquiry/start").status_code for _ in range(guards.RATE_LIMIT_PER_MIN + 1)]
+    def test_rate_limit_and_daily_cap(self):
+        body = {"call_id": "x", "turn_seq": 1}
+        codes = [self.client.post("/enquiry/timing", json=body).status_code for _ in range(guards.RATE_LIMIT_PER_MIN + 1)]
         self.assertEqual(codes[-1], 429)
-        self.assertTrue(all(c == 200 for c in codes[:-1]))
+        guards.per_minute.hits.clear()
+        guards.calls_per_day.limit = 2
+        try:
+            codes = [self.client.post("/enquiry/start").status_code for _ in range(3)]
+            self.assertEqual(codes, [200, 200, 429])
+        finally:
+            guards.calls_per_day.limit = guards.CALLS_PER_IP_PER_DAY
+
+    def test_config_has_no_secrets(self):
+        text = self.client.get("/enquiry/config").text
+        self.assertNotIn("test", text.lower().replace("starter", ""))  # GEMINI_API_KEY is "test" in these tests
+        self.assertIn("privacy_note", text)
 
 
 class Admin(unittest.TestCase):
     def setUp(self):
-        guards._hits.clear()
+        guards.per_minute.hits.clear()
         self.client = TestClient(app)
         os.environ["ADMIN_PASSWORD"] = "secret"
 
