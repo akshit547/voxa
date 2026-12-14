@@ -12,6 +12,8 @@ Endpoints:
   POST /meeting/chunk   audio chunk -> transcribe -> embed -> store
   POST /meeting/end     stop accepting chunks
   POST /meeting/ask     question -> top-3 chunks -> grounded answer
+  GET  /health          liveness check (also used by the page to detect a cold start)
+  /enquiry/*            the business enquiry voice agent (see enquiry.py)
 """
 
 import os
@@ -25,19 +27,27 @@ from dotenv import load_dotenv
 
 load_dotenv()  # before importing our modules, so they see the .env values
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from google.genai import types
 from pydantic import BaseModel
 
+import enquiry
+import storage
 from ai import embed, gemini_call, run_tool_loop, text_of, transcribe_audio
+from guards import rate_limit, read_audio
 
 TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
 TOP_K = 3
 
 app = FastAPI(title="Voxa")
 app.mount("/static", StaticFiles(directory="static"), name="static")
+app.include_router(enquiry.router)
+storage.init()  # create the SQLite tables if they don't exist yet
+
+# Every route that calls Gemini is rate limited per IP (see guards.py).
+LIMITED = [Depends(rate_limit)]
 
 
 # ---------------------------------------------------------------------------
@@ -182,15 +192,21 @@ def index():
     return FileResponse("static/index.html")
 
 
-@app.post("/transcribe")
+@app.get("/health")
+def health():
+    """Cheap check with no AI call. Never returns secrets, only whether they are set."""
+    return {"status": "ok", "ai_key_set": bool(os.getenv("GEMINI_API_KEY")), "db_ok": storage.ping()}
+
+
+@app.post("/transcribe", dependencies=LIMITED)
 def transcribe(audio: UploadFile = File(...)):
-    data = audio.file.read()
+    data = read_audio(audio)
     if len(data) < 1000:  # too short to contain speech
         return {"text": ""}
     return {"text": transcribe_audio(data)}
 
 
-@app.post("/chat")
+@app.post("/chat", dependencies=LIMITED)
 def chat(body: ChatIn):
     session = get_session(body.session_id)
     reply = run_assistant(session, body.message)
@@ -204,7 +220,7 @@ TRANSLATE_SYSTEM = (
 )
 
 
-@app.post("/translate")
+@app.post("/translate", dependencies=LIMITED)
 def translate(body: TranslateIn):
     if not body.text.strip():
         return {"english": ""}
@@ -238,10 +254,10 @@ def meeting_start(body: SessionIn):
     return {"ok": True}
 
 
-@app.post("/meeting/chunk")
+@app.post("/meeting/chunk", dependencies=LIMITED)
 def meeting_chunk(session_id: str = Form(...), audio: UploadFile = File(...)):
     meeting = get_session(session_id)["meeting"]
-    data = audio.file.read()
+    data = read_audio(audio)
     if len(data) < 1000:
         return {"text": "", "count": len(meeting["chunks"])}
     text = transcribe_audio(data)
@@ -275,7 +291,7 @@ def retrieve(meeting: dict, question: str) -> list[str]:
     return [meeting["chunks"][i] for i in best]
 
 
-@app.post("/meeting/ask")
+@app.post("/meeting/ask", dependencies=LIMITED)
 def meeting_ask(body: ChatIn):
     meeting = get_session(body.session_id)["meeting"]
     if not meeting["chunks"]:
