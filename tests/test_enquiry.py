@@ -88,10 +88,10 @@ class HappyPath(unittest.TestCase):
         fake = use_llm(
             chunk(("call", "record_field", {"field": "name", "value": "Ravi"}), "Thanks Ravi. What's your phone number?"),
             chunk(("call", "record_field", {"field": "phone", "value": "nau aath saat chhe paanch chaar teen do ek shunya"})),
-            chunk("Which product do you need?"),
+            # "yes" to the phone read-back is handled in code: no LLM call for it.
             # The model tries to save in the same turn as the read-back: must be refused.
             chunk(*DETAILS, ("call", "read_back_summary", {}), ("call", "save_lead", {})),
-            chunk(("call", "save_lead", {})),
+            # "Haan, sab sahi hai" to the summary is handled in code too.
         )
         r = turn(call, "My name is Ravi")
         self.assertEqual(r["sentences"], ["Thanks Ravi.", "What's your phone number?"])
@@ -102,7 +102,8 @@ class HappyPath(unittest.TestCase):
         self.assertIn("nine eight seven six five, four three two one zero", r["reply"])
         self.assertEqual(r["end_silence_ms"], None)
 
-        turn(call, "yes")
+        r = turn(call, "yes")
+        self.assertEqual(r["reply"], "Which product do you need: trophy, medal, memento, shield or something else?")
         r = turn(call, "50 trophies for annual day on 20 Jan, engraving Best Player 2026, 500 rupees each")
         self.assertIsNone(call["lead"], "save_lead in the same turn as the read-back must be refused")
         self.assertIn("Let me read that back", r["reply"])
@@ -113,7 +114,7 @@ class HappyPath(unittest.TestCase):
         self.assertTrue(r["done"])
         self.assertEqual(r["lead"]["lead_type"], "enquiry")
         self.assertIn("Phone: 98765 43210", urllib.parse.unquote(r["lead"]["wa_link"]))
-        self.assertEqual(fake.count, 5, "exactly one Gemini call per turn")
+        self.assertEqual(fake.count, 3, "one Gemini call per turn, none for a plain 'yes' to a read-back")
         self.assertEqual(storage.get_call(call["id"])["end_reason"], "lead_saved")
 
     def test_first_sentence_is_sent_before_the_stream_ends(self):
@@ -125,6 +126,16 @@ class HappyPath(unittest.TestCase):
         self.assertLess(fake.chunks_sent, 3, "spoken before the last chunk arrived")
         rest = [e for e in events if e["type"] == "sentence"]
         self.assertEqual(rest[0]["text"], "What is your number?")
+
+    def test_long_or_unclear_confirmation_still_goes_to_llm(self):
+        call = make_call()
+        call["fields"] = dict(FULL)
+        call["awaiting"], call["summary_turn"] = "summary", 0
+        fake = use_llm(chunk(("call", "record_field", {"field": "quantity", "value": "70"})))
+        turn(call, "No wait, make it 70 trophies")
+        self.assertEqual(fake.count, 1)
+        self.assertEqual(call["fields"]["quantity"], "70")
+        self.assertIsNone(call["lead"])
 
     def test_save_refused_when_caller_says_no(self):
         call = make_call()

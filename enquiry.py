@@ -202,6 +202,7 @@ def new_call() -> dict:
         "errors": 0,              # technical failures in a row
         "callback_mode": False,   # line was unclear: only collect a callback number
         "summary_turn": None,     # turn when the summary was read back (None = not read / changed since)
+        "awaiting": None,         # "phone" or "summary": we just read it back and asked "is that correct?"
         "last_reply": "",
         "last_caller": "",
         "ending": None,           # set when the call should end after this reply (the reason)
@@ -270,9 +271,11 @@ def summary_text(call: dict, lang: str) -> str:
 def compose(call: dict, key: str, lang: str) -> str:
     """Text for one of the server's own lines."""
     if key == "phone_confirm":
+        call["awaiting"] = "phone"
         return phone_confirm_text(call["fields"]["phone"], lang)
     if key == "summary":
         call["summary_turn"] = call["turn"]  # remember: the caller's NEXT message may confirm it
+        call["awaiting"] = "summary"
         return summary_text(call, lang)
     if key == "next":  # the next missing question, or the summary when nothing is missing
         missing = fields_to_collect(call)
@@ -332,6 +335,7 @@ def tool_record_field(call: dict, field: str, value: str) -> dict:
         value = match.group()
 
     call["fields"][field] = value
+    call["awaiting"] = None
     call["unclear"] = 0            # a good answer resets the re-ask counter
     call["summary_turn"] = None    # any change means the summary must be confirmed again
     result = {"ok": True, "stored": display(value) if kind == "phone" else value,
@@ -521,7 +525,28 @@ def choose_reply(call, event, transcript, interrupted, stt_error, timing):
     if is_unclear(transcript):
         action = register_unclear(call)
         return (yield from speak(compose(call, action, lang_of(call["last_reply"]))))
+    if call["awaiting"] and is_clear_yes(transcript) and len(transcript.split()) <= 6:
+        return (yield from confirmed(call, transcript))
     return (yield from llm_reply(call, transcript, interrupted, timing))
+
+
+def confirmed(call: dict, transcript: str):
+    """A short clear "yes" right after a read-back: handled in code, with no LLM call.
+    Faster (saves a whole Gemini round trip) and the question order can't drift."""
+    awaiting, call["awaiting"] = call["awaiting"], None
+    call["turn"] += 1
+    call["last_caller"] = transcript
+    call["said"] += " " + transcript
+    lang = caller_lang(transcript, current=lang_of(call["last_reply"]))
+    if awaiting == "summary":
+        result = run_enquiry_tool(call, "save_lead", {})  # same guards as when the LLM calls it
+        reply = compose(call, result.get("say") or "saved", lang)
+    else:
+        reply = compose(call, "next", lang)
+    # Keep the LLM's history complete, so it knows what happened in this turn.
+    call["history"] += [types.Content(role="user", parts=[types.Part.from_text(text=transcript)]),
+                        types.Content(role="model", parts=[types.Part.from_text(text=reply)])]
+    return (yield from speak(reply))
 
 
 def llm_reply(call, transcript, interrupted, timing):
