@@ -52,13 +52,31 @@
   .side .muted { color: #6b717a; font-size: 13px; }
   .badge { display: inline-block; background: #5a4410; color: #ffd27a; font-size: 11px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase; }
   .side .card + .card { margin-top: 16px; }
+  /* Enquiry mode */
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; background: #2c3038; color: #c9ced6; }
+  .pill::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+  .pill.listening { background: #12351f; color: #4ade80; }
+  .pill.thinking, .pill.connecting { background: #3a2f10; color: #fbbf24; }
+  .pill.speaking { background: #172554; color: #60a5fa; }
+  .pill.error { background: #3a1519; color: #ff6b78; }
+  .meter { width: 160px; height: 6px; background: #23262d; border-radius: 3px; overflow: hidden; }
+  #level { height: 100%; width: 0; background: #4ade80; transition: width .05s; }
+  .small { font-size: 13px; color: #9aa0a8; }
+  .btn.wa { display: inline-block; background: #25d366; color: #062b14; text-decoration: none; font-weight: 600; }
+  .fb-rate { font-size: 20px; }
+  .fb-rate.active { background: #4f7cff; }
+  textarea { width: 100%; background: #0f1115; border: 1px solid #2c3038; color: #e6e8eb; padding: 8px; border-radius: 8px; font: inherit; }
+  #waking { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: #3a2f10; color: #fde68a; padding: 10px 16px; text-align: center; font-size: 14px; }
+  #callbackBadge { margin-left: 6px; }
 </style>
 </head>
 <body>
+<div id="waking" class="hidden">⏳ Waking up the server… Free hosting sleeps after ~15 minutes without visitors, so the first request can take up to a minute.</div>
 <header>
   <h1>VOXA</h1>
   <div class="tabs">
-    <button data-mode="assistant" class="active">Assistant</button>
+    <button data-mode="enquiry" id="enquiryTab">Enquiry</button>
+    <button data-mode="assistant">Assistant</button>
     <button data-mode="translate">Translate</button>
     <button data-mode="meeting">Meeting</button>
   </div>
@@ -71,22 +89,44 @@
       <button id="startMeeting" class="btn">Start meeting</button>
       <button id="endMeeting" class="btn red" disabled>End meeting</button>
     </div>
+    <div id="enquiryControls" class="center hidden">
+      <span id="callState" class="pill idle">Ready</span>
+      <div class="meter"><div id="level"></div></div>
+    </div>
     <button id="mic">Hold to talk</button>
+    <div id="enquiryControls2" class="center hidden">
+      <button id="endCall" class="btn red" disabled>End call</button>
+      <label class="small"><input type="checkbox" id="bargeIn"> Interrupt by talking (best with headphones; tapping the button always works)</label>
+    </div>
     <div id="status"></div>
     <div id="error"></div>
     <form id="textForm" class="row">
       <input id="textInput" type="text" placeholder="…or type here" autocomplete="off">
       <button class="btn" type="submit">Send</button>
     </form>
+    <div id="feedback" class="card hidden" style="width:100%">
+      <h2>How was this call?</h2>
+      <div class="row">
+        <button class="btn fb-rate" data-rating="up" title="Good">👍</button>
+        <button class="btn fb-rate" data-rating="down" title="Bad">👎</button>
+      </div>
+      <p><textarea id="fbComment" rows="2" maxlength="1000" placeholder="Optional comment: what went well or wrong?"></textarea></p>
+      <button id="fbSend" class="btn">Send feedback</button> <span id="fbStatus" class="small"></span>
+    </div>
     <div id="log"></div>
   </div>
 
   <div class="side">
-    <div class="card">
+    <div class="card enquiry-only">
+      <h2><span id="leadTitle">Enquiry</span><span id="callbackBadge" class="badge hidden">callback</span></h2>
+      <ul id="leadFields"></ul>
+      <div id="leadResult"></div>
+    </div>
+    <div class="card assistant-only">
       <h2>Reminders</h2>
       <ul id="reminders"><li class="muted">None yet. Try "remind me to drink water in 1 minute".</li></ul>
     </div>
-    <div class="card">
+    <div class="card assistant-only">
       <h2>Messages <span class="badge">simulated</span></h2>
       <p class="muted" style="margin-top:0">Mock WhatsApp/Slack. Nothing is actually sent.</p>
       <ul id="sent"><li class="muted">None yet.</li></ul>
@@ -105,9 +145,11 @@ const MEETING_CHUNK_SEC = 10;
 
 const $ = (id) => document.getElementById(id);
 const mic = $('mic'), log = $('log');
-let mode = 'assistant';
+let mode = 'enquiry';
+window.currentMode = () => mode;
 
 const HINTS = {
+  enquiry: 'Press "Start call" and talk naturally in Hindi, English or Hinglish. The agent listens, replies out loud, and saves your enquiry when you confirm it.',
   assistant: 'Hold the button, speak, release. Voxa answers out loud.',
   translate: 'Hold the button and speak Hindi or Punjabi. English subtitles appear every ~5 seconds.',
   meeting: 'Start a meeting to record & index it. After ending, hold the button (or type) to ask questions about it.',
@@ -146,12 +188,16 @@ async function api(path, options = {}) {
   try {
     res = await fetch(path, options);
   } catch (e) {
-    throw new Error('Cannot reach the Voxa server. Is it running?');
+    const err = new Error('Cannot reach the Voxa server. Check your internet connection.');
+    err.status = 0;
+    throw err;
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data);
-    throw new Error(detail || `Request failed (${res.status})`);
+    const err = new Error(detail || `Request failed (${res.status})`);
+    err.status = res.status;  // lets callers react differently to 404 / 429 etc.
+    throw err;
   }
   return data;
 }
@@ -221,15 +267,34 @@ async function toWav(blob) {
 
 async function getStream() {
   if (stream) return stream;
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error('Microphone not available. Open Voxa on localhost or HTTPS.');
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error('Microphone not available. Open Voxa on localhost or an https:// address, in Chrome, Edge or Safari.');
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    stream = await navigator.mediaDevices.getUserMedia(
+      {audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
   } catch (e) {
-    throw new Error('Microphone permission denied or unavailable: ' + e.message);
+    throw new Error(micErrorMessage(e));
   }
   return stream;
+}
+
+// Turn the browser's microphone errors into instructions a person can follow.
+function micErrorMessage(e) {
+  switch (e.name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return 'Microphone access is blocked. Click the microphone or lock icon in the address bar, allow the microphone, then reload the page.';
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'No microphone was found. Plug one in (or check your headset), then try again.';
+    case 'NotSupportedError':
+      return 'This browser cannot record from the microphone here. Try Chrome, Edge or Safari on an https:// address.';
+    case 'NotReadableError':
+      return 'The microphone is being used by another app (e.g. a video call). Close it and try again.';
+    default:
+      return 'Could not start the microphone: ' + e.message;
+  }
 }
 
 // Starts a recorder; returns {stop} where stop() resolves with the full Blob.
@@ -273,13 +338,21 @@ function findVoice(prefix) {
   return voices.find(v => v.lang.replace('_', '-').toLowerCase().startsWith(prefix));
 }
 
+// Pick a voice by script: Gurmukhi -> Punjabi, Devanagari -> Hindi,
+// Latin -> Indian English if installed, else a Hindi voice (reads English fine).
+function applyVoice(utter, text) {
+  const voice = (/[\u0A00-\u0A7F]/.test(text) && findVoice('pa'))
+    || (/[\u0900-\u097F]/.test(text) && findVoice('hi'))
+    || findVoice('en-in') || findVoice('hi-in');
+  if (voice) { utter.voice = voice; utter.lang = voice.lang; }
+  else if (/[\u0900-\u097F]/.test(text)) utter.lang = 'hi-IN';  // let the browser find one
+}
+
 function speak(text) {
   if (!('speechSynthesis' in window) || !text) return;
   speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
-  const isGurmukhi = /[਀-੿]/.test(text);
-  const voice = (isGurmukhi && findVoice('pa')) || findVoice('hi-in');
-  if (voice) { utter.voice = voice; utter.lang = voice.lang; }
+  applyVoice(utter, text);
   speechSynthesis.speak(utter);
 }
 
@@ -366,6 +439,7 @@ let assistantRec = null;
 
 mic.addEventListener('pointerdown', async (e) => {
   e.preventDefault();
+  if (mode === 'enquiry') return window.enquiryMicTap();  // a tap, not hold-to-talk (see enquiry.js)
   if (mic.disabled || holding) return;
   mic.setPointerCapture(e.pointerId); // keep getting pointerup even if finger slides off
   holding = true;
@@ -420,6 +494,7 @@ $('textForm').onsubmit = async (e) => {
   if (!text) return;
   $('textInput').value = '';
   clearError();
+  if (mode === 'enquiry') return window.enquiryText(text);
   try {
     if (mode === 'translate') await translateText(text);
     else if (mode === 'meeting') await askMeeting(text);
@@ -434,19 +509,28 @@ $('textForm').onsubmit = async (e) => {
 // ---------------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------------
+function switchMode(newMode) {
+  mode = newMode;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  $('meetingControls').classList.toggle('hidden', mode !== 'meeting');
+  for (const id of ['enquiryControls', 'enquiryControls2']) $(id).classList.toggle('hidden', mode !== 'enquiry');
+  document.querySelectorAll('.enquiry-only').forEach(el => el.classList.toggle('hidden', mode !== 'enquiry'));
+  document.querySelectorAll('.assistant-only').forEach(el => el.classList.toggle('hidden', mode === 'enquiry'));
+  $('feedback').classList.add('hidden');
+  mic.textContent = 'Hold to talk';
+  if (mode === 'enquiry') window.enquiryShow();
+  $('hint').textContent = HINTS[mode];
+  log.innerHTML = '';
+  clearError();
+  setStatus('');
+}
+
 document.querySelectorAll('.tabs button').forEach(btn => {
   btn.onclick = () => {
-    if (holding || meetingRunning) return; // don't switch mid-recording
-    mode = btn.dataset.mode;
-    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn));
-    $('meetingControls').classList.toggle('hidden', mode !== 'meeting');
-    $('hint').textContent = HINTS[mode];
-    log.innerHTML = '';
-    clearError();
-    setStatus('');
+    if (holding || meetingRunning || window.enquiryInCall()) return; // don't switch mid-recording
+    switchMode(btn.dataset.mode);
   };
 });
-$('hint').textContent = HINTS[mode];
 
 // ---------------------------------------------------------------------------
 // Side panels: poll reminders + simulated messages, alert when a reminder is due
@@ -486,6 +570,35 @@ async function refreshState() {
 }
 refreshState();
 setInterval(refreshState, 5000);
+
+// ---------------------------------------------------------------------------
+// Cold starts: on Render's free plan the server sleeps when idle. If /health is
+// slow to answer, show a "waking up" banner until it does.
+// ---------------------------------------------------------------------------
+async function ensureAwake() {
+  const showBanner = setTimeout(() => $('waking').classList.remove('hidden'), 1500);
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        if ((await fetch('/health', {cache: 'no-store'})).ok) return true;
+      } catch (e) { /* server still starting: retry */ }
+      await sleep(3000);
+    }
+    return false;
+  } finally {
+    clearTimeout(showBanner);
+    $('waking').classList.add('hidden');
+  }
+}
+ensureAwake();
+// Coming back to a tab after a long break: the server has probably gone to sleep.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (Date.now() - hiddenAt > 10 * 60 * 1000) ensureAwake();
+});
 </script>
+<script src="/static/enquiry.js"></script>
+<script>switchMode('enquiry');</script>
 </body>
 </html>
