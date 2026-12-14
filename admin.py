@@ -9,6 +9,8 @@ Pages are plain server-rendered HTML; every value goes through esc() because
 transcripts are typed/spoken by the public.
 """
 
+import csv
+import io
 import json
 import os
 import secrets
@@ -17,10 +19,11 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 import storage
+from enquiry import FIELDS
 from guards import rate_limit
 
 router = APIRouter(prefix="/admin")
@@ -112,7 +115,18 @@ def dashboard():
                       f"<td>{feedback} {esc(c['feedback_comment'])}</td>"
                       f"<td>{'FAILED: ' if c['review_status'] == 'failed' else ''}{esc(c['review_note'])}</td></tr>")
 
+    latency = storage.latency_summary()
+    stage_names = {"stt_ms": "Speech-to-text", "llm_first_token_ms": "LLM first token", "llm_done_ms": "LLM complete",
+                   "server_ms": "Server total", "first_sentence_ms": "End of speech → first sentence (browser)",
+                   "audio_start_ms": "End of speech → answer audio (browser)"}
+    latency_rows = "".join(f"<tr><td>{name}</td><td>{latency[k]['median']}</td><td>{latency[k]['p90']}</td><td>{latency[k]['n']}</td></tr>"
+                           for k, name in stage_names.items() if k in latency)
+
     body = f"""<h1>Voxa admin</h1>{stats}
+<p><a href="/admin/leads.csv">Download leads (CSV)</a> · <a href="/admin/failed.csv">Download failed calls (CSV)</a></p>
+<h2>Latency (turns answered by the LLM)</h2>
+<table style="max-width:700px"><tr><th>Stage</th><th>Median ms</th><th>90th percentile ms</th><th>Turns</th></tr>
+{latency_rows or "<tr><td colspan=4 class='muted'>No timed turns yet.</td></tr>"}</table>
 <h2>Leads</h2>
 <table><tr><th>Lead</th><th>Type</th><th>Name</th><th>Phone</th><th>Product</th><th>Qty</th><th>Event / deadline</th>
 <th>Engraving</th><th>Budget</th><th>WhatsApp</th><th>Webhook</th><th></th></tr>{lead_rows or "<tr><td colspan=12 class='muted'>No leads yet.</td></tr>"}</table>
@@ -138,6 +152,9 @@ def call_detail(call_id: str):
                  f"<td>{esc(t['text']) or '<span class=muted>(empty)</span>'}</td><td class='muted'>{esc(flags)}</td>"
                  f"<td class='muted'>{timing}</td></tr>")
     feedback = {"up": "👍", "down": "👎"}.get(c["feedback_rating"], "none")
+    cols = ("kind", "stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "prep_ms", "first_sentence_ms", "ack_ms", "audio_start_ms")
+    latency_rows = "".join("<tr>" + f"<td>{t['seq']}</td>" + "".join(f"<td>{esc(t[k])}</td>" for k in cols) + "</tr>"
+                           for t in storage.get_latency(call_id))
     body = f"""<p><a href="/admin">← all calls</a></p>
 <h1>Call {esc(call_id[:8])}</h1>
 <p>Started {when(c['started_at'])} · ended {when(c['ended_at']) or '–'} · ended because <b>{esc(c['end_reason']) or '–'}</b>
@@ -150,6 +167,11 @@ def call_detail(call_id: str):
   <button name="status" value="failed">Mark as failed + save note</button>
   <button name="status" value="" class="plain">Clear mark</button>
 </form>
+<h2>Latency per turn (ms)</h2>
+<p class="muted">Server: speech-to-text, LLM first token, LLM complete, server total. Browser, measured from the end of speech:
+request sent, first sentence received, "ji, ek second" played, answer audio started.</p>
+<table><tr><th>Turn</th><th>Kind</th><th>STT</th><th>LLM first</th><th>LLM done</th><th>Server</th><th>Sent</th>
+<th>First sentence</th><th>Ack</th><th>Audio</th></tr>{latency_rows or "<tr><td colspan=10 class='muted'>No timings.</td></tr>"}</table>
 <h2>Transcript</h2>
 <table><tr><th>Time</th><th>Who</th><th>Text</th><th>Flags</th><th>Latency</th></tr>{rows}</table>"""
     return page(f"Call {call_id[:8]}", body)
@@ -161,3 +183,51 @@ def review_call(call_id: str, status: str = Form(""), note: str = Form("")):
         raise HTTPException(404, "No such call.")
     storage.set_review(call_id, "failed" if status == "failed" else None, note.strip()[:2000])
     return RedirectResponse(f"/admin/calls/{call_id}", status_code=303)  # 303: reload as GET, no resubmit warning
+
+
+# ---------------------------------------------------------------------------
+# CSV exports
+# ---------------------------------------------------------------------------
+
+def csv_cell(value) -> str:
+    """Stop spreadsheet formula injection: a caller could say "=HYPERLINK(...)" and it lands in a cell."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+
+def csv_response(filename: str, header: list, rows: list) -> Response:
+    out = io.StringIO()
+    out.write("\ufeff")  # byte-order mark: Excel then shows Hindi text correctly
+    writer = csv.writer(out)
+    writer.writerow(header)
+    writer.writerows([[csv_cell(v) for v in row] for row in rows])
+    return Response(out.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def iso(ts) -> str:
+    return datetime.fromtimestamp(ts, TZ).isoformat(timespec="seconds") if ts else ""
+
+
+@router.get("/leads.csv", dependencies=ADMIN)
+def leads_csv():
+    rows = []
+    for lead in storage.list_leads(limit=100_000):
+        data = json.loads(lead["data"])
+        rows.append([lead["id"], iso(lead["created_at"]), lead["lead_type"], *[data.get(k, "") for k in FIELDS],
+                     lead["webhook_status"], lead["customer_wa_link"], lead["call_id"]])
+    header = ["lead_id", "created", "type", *[f["label"] for f in FIELDS.values()],
+              "webhook", "whatsapp_customer_link", "call_id"]
+    return csv_response("voxa-leads.csv", header, rows)
+
+
+@router.get("/failed.csv", dependencies=ADMIN)
+def failed_csv():
+    rows = []
+    for c in storage.list_failed_calls():
+        transcript = " | ".join(f"{t['role']}: {t['text']}" for t in storage.get_turns(c["id"]) if t["role"] != "tool")
+        rows.append([c["id"], iso(c["started_at"]), c["end_reason"], c["lead_id"] or "", c["error_count"],
+                     c["feedback_rating"] or "", c["feedback_comment"] or "", c["review_note"] or "", transcript])
+    header = ["call_id", "started", "ended_because", "lead_id", "errors", "feedback", "feedback_comment",
+              "failure_note", "transcript"]
+    return csv_response("voxa-failed-calls.csv", header, rows)

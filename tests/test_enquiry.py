@@ -330,6 +330,22 @@ class Admin(unittest.TestCase):
         self.assertNotIn("<script>alert(1)", detail)  # transcripts are escaped
         self.assertIn("FAILED", self.client.get("/admin", auth=auth).text)
 
+    def test_csv_exports(self):
+        auth = ("admin", "secret")
+        call = make_call()
+        call["fields"] = {"name": "=HYPERLINK(\"x\")", "phone": "9876543210"}
+        enquiry.finish(call, "user_hangup")  # saves a partial lead
+        storage.log_turn(call["id"], "caller", "नमस्ते")
+        self.client.post(f"/admin/calls/{call['id']}/review", data={"status": "failed", "note": "hung up"}, auth=auth)
+        leads = self.client.get("/admin/leads.csv", auth=auth)
+        self.assertEqual(leads.headers["content-type"], "text/csv; charset=utf-8")
+        self.assertIn("'=HYPERLINK", leads.text)       # formula neutralised
+        self.assertIn("partial", leads.text)
+        failed = self.client.get("/admin/failed.csv", auth=auth).text
+        self.assertIn("hung up", failed)
+        self.assertIn("नमस्ते", failed)
+        self.assertEqual(self.client.get("/admin/failed.csv").status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()

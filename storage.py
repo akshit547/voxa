@@ -284,3 +284,9 @@ def stats() -> dict:
         ).fetchone()
         avg = conn.execute("SELECT AVG(total_ms) FROM turns WHERE role = 'agent' AND total_ms IS NOT NULL").fetchone()[0]
     return {**{k: row[k] or 0 for k in row.keys()}, "avg_turn_ms": int(avg) if avg else None}
+
+
+def list_failed_calls():
+    flush()
+    with db() as conn:
+        return conn.execute("SELECT * FROM calls WHERE review_status = 'failed' ORDER BY started_at DESC").fetchall()
