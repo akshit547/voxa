@@ -20,7 +20,7 @@
   };
   const ACK_AFTER_MS = 1500;  // no answer yet this long after the caller stopped: say "ji, ek second…"
 
-  const E = {
+  const call = {
     inCall: false, callId: null, state: 'idle', textOnly: false,
     interruptRequested: false, endTurnRequested: false, pendingText: null,
     netErrors: 0, config: null, lastReply: '', endSilenceMs: VAD.endSilenceMs,
@@ -39,15 +39,15 @@
   };
 
   function setState(state, label) {
-    E.state = state;
+    call.state = state;
     const pill = $('callState');
     pill.className = 'pill ' + state;
     pill.textContent = label || STATE_LABELS[state];
     if (window.currentMode() === 'enquiry') {
-      $('mic').textContent = E.inCall || state === 'connecting' ? MIC_LABELS[state] : 'Start call';
+      $('mic').textContent = call.inCall || state === 'connecting' ? MIC_LABELS[state] : 'Start call';
       $('mic').dataset.state = state;  // colour + animation per state (CSS)
     }
-    $('endCall').disabled = !E.inCall;
+    $('endCall').disabled = !call.inCall;
     if (state !== 'listening') $('level').style.width = '0%';
   }
 
@@ -109,11 +109,11 @@
   async function speakInterruptible(text, onStart) {
     let finished = false, loudMs = 0;
     speakAsync(text, onStart).then(() => { finished = true; });
-    while (!finished && E.inCall) {
+    while (!finished && call.inCall) {
       await sleep(50);
       loudMs = bargeInAllowed() && micLevel() > Math.max(0.06, noiseFloor * 8) ? loudMs + 50 : 0;
-      if (E.interruptRequested || loudMs >= VAD.bargeInMs || E.pendingText) {
-        E.interruptRequested = false;
+      if (call.interruptRequested || loudMs >= VAD.bargeInMs || call.pendingText) {
+        call.interruptRequested = false;
         window.speechSynthesis?.cancel();
         return true;
       }
@@ -122,15 +122,15 @@
   }
 
   function pickAck() {
-    const lang = isHindi(E.lastReply) ? 'hi' : 'en';
-    const list = E.config?.acknowledgements?.[lang] || ['…'];
+    const lang = isHindi(call.lastReply) ? 'hi' : 'en';
+    const list = call.config?.acknowledgements?.[lang] || ['…'];
     return list[Math.floor(Math.random() * list.length)];
   }
 
   // Speak a reply while it is still streaming in. Returns true if interrupted.
   async function speakReply(reply, marks) {
     let next = 0, acked = false;
-    while (E.inCall) {
+    while (call.inCall) {
       if (next < reply.sentences.length) {
         setState('speaking');
         const interrupted = await speakInterruptible(reply.sentences[next++], () => { marks.audioStart ??= now(); });
@@ -153,18 +153,18 @@
 
   // ------------------------------------------------------------- listening
   function takeText() {
-    const text = E.pendingText;
-    E.pendingText = null;
+    const text = call.pendingText;
+    call.pendingText = null;
     return {type: 'text', text, eos: now()};
   }
 
   // Record one answer. Ends on: quiet after speech, long silence, a tap, or typed text.
   async function listenTurn() {
-    setState('listening', E.textOnly ? 'Type your answer below' : undefined);
-    E.endTurnRequested = false;
-    if (E.textOnly) {
-      while (E.inCall && !E.pendingText) await sleep(100);
-      return E.inCall ? takeText() : {type: 'aborted'};
+    setState('listening', call.textOnly ? 'Type your answer below' : undefined);
+    call.endTurnRequested = false;
+    if (call.textOnly) {
+      while (call.inCall && !call.pendingText) await sleep(100);
+      return call.inCall ? takeText() : {type: 'aborted'};
     }
     const rec = await startRecording();
     const started = Date.now();
@@ -172,8 +172,8 @@
     while (true) {
       await sleep(50);
       const t = Date.now();
-      if (!E.inCall) { rec.stop(); return {type: 'aborted'}; }
-      if (E.pendingText) { rec.stop(); return takeText(); }
+      if (!call.inCall) { rec.stop(); return {type: 'aborted'}; }
+      if (call.pendingText) { rec.stop(); return takeText(); }
 
       const level = micLevel();
       $('level').style.width = Math.min(100, level * 600) + '%';
@@ -184,8 +184,8 @@
         noiseFloor = noiseFloor * 0.95 + level * 0.05;  // learn the room's background noise
       }
       const heardSpeech = voicedMs >= VAD.speechMs;
-      const done = E.endTurnRequested
-        || (heardSpeech && t - lastVoice > E.endSilenceMs)
+      const done = call.endTurnRequested
+        || (heardSpeech && t - lastVoice > call.endSilenceMs)
         || t - started > VAD.maxTurnMs;
       if (done) {
         const eos = now();  // "end of speech detected": all timings are measured from here
@@ -229,7 +229,7 @@
   async function sendTurn(heard, interrupted, reply, marks) {
     try {
       const form = new FormData();
-      form.append('call_id', E.callId);
+      form.append('call_id', call.callId);
       form.append('event', heard.type);
       form.append('interrupted', interrupted ? 'true' : 'false');
       if (heard.type === 'text') form.append('text', heard.text);
@@ -275,7 +275,7 @@
     if (!marks.eos || !turnSeq) return;
     const since = (t) => (t ? Math.round(t - marks.eos) : null);
     postJSON('/enquiry/timing', {
-      call_id: E.callId, turn_seq: turnSeq, prep_ms: since(marks.sent),
+      call_id: call.callId, turn_seq: turnSeq, prep_ms: since(marks.sent),
       first_sentence_ms: since(marks.firstSentence), ack_ms: since(marks.ack), audio_start_ms: since(marks.audioStart),
     }).catch(() => {});
   }
@@ -309,12 +309,12 @@
     renderFields({}, false, null);
     window.unlockAudio();  // iOS/Safari: speech must first start inside a tap
 
-    E.textOnly = false;
+    call.textOnly = false;
     setState('connecting');
     try {
       await setupMic();
     } catch (err) {
-      E.textOnly = true;
+      call.textOnly = true;
       showError(err.message.replace(/\.?$/, '.') + ' You can still type your answers below.');
     }
     if (!('speechSynthesis' in window)) showError('This browser cannot speak, so replies will appear as text only.');
@@ -328,37 +328,37 @@
       showError(err.message);
       return;
     }
-    E.callId = data.call_id;
-    E.inCall = true;
-    E.netErrors = 0;
-    E.endSilenceMs = VAD.endSilenceMs;
+    call.callId = data.call_id;
+    call.inCall = true;
+    call.netErrors = 0;
+    call.endSilenceMs = VAD.endSilenceMs;
     addMsg('bot', esc(data.reply));
     let reply = fixedReply(data.reply, data), marks = {};
 
-    while (E.inCall) {
+    while (call.inCall) {
       const interrupted = await speakReply(reply, marks);
-      if (!E.inCall) break;
+      if (!call.inCall) break;
       while (!reply.ended) await reply.changed();  // need the final state (fields, done) before listening
       reportTiming(reply, marks);
-      E.lastReply = reply.sentences.join(' ') || E.lastReply;
+      call.lastReply = reply.sentences.join(' ') || call.lastReply;
 
       if (reply.netError) {
         const err = reply.netError;
         setState('error');
         showError(err.message);
-        if ([404, 409, 429].includes(err.status) || ++E.netErrors >= 3) break;  // can't continue
-        reply = fixedReply(OFFLINE[isHindi(E.lastReply) ? 'hi' : 'en']);
+        if ([404, 409, 429].includes(err.status) || ++call.netErrors >= 3) break;  // can't continue
+        reply = fixedReply(OFFLINE[isHindi(call.lastReply) ? 'hi' : 'en']);
         continue;
       }
-      E.netErrors = 0;
+      call.netErrors = 0;
       const final = reply.final || {};
       renderFields(final.fields, final.callback_mode, final.progress);
       if (final.lead) renderLead(final.lead);
       if (final.done) break;
-      E.endSilenceMs = final.end_silence_ms || VAD.endSilenceMs;
+      call.endSilenceMs = final.end_silence_ms || VAD.endSilenceMs;
 
       const heard = await listenTurn();
-      if (heard.type === 'aborted' || !E.inCall) break;
+      if (heard.type === 'aborted' || !call.inCall) break;
       setState('thinking');
       marks = {eos: heard.eos};
       reply = newReply(heard, interrupted);
@@ -369,22 +369,22 @@
 
   // Runs once after every call that started: tell the server, ask for feedback.
   async function finishCall() {
-    E.inCall = false;
+    call.inCall = false;
     window.speechSynthesis?.cancel();
-    setState(E.state === 'error' ? 'error' : 'idle');  // keep a visible error after a failed call
-    postJSON('/enquiry/end', {call_id: E.callId}).catch(() => {});
+    setState(call.state === 'error' ? 'error' : 'idle');  // keep a visible error after a failed call
+    postJSON('/enquiry/end', {call_id: call.callId}).catch(() => {});
     resetFeedback();
     $('feedback').classList.remove('hidden');
   }
 
   function hangUp() {
-    E.inCall = false;  // the call loop notices and stops
+    call.inCall = false;  // the call loop notices and stops
     window.speechSynthesis?.cancel();
   }
 
   // ---------------------------------------------------------- details panel
   function renderFields(values = {}, callbackMode = false, progress = null) {
-    const fields = E.config?.fields || [];
+    const fields = call.config?.fields || [];
     $('leadFields').innerHTML = fields.map(f =>
       `<li class="${values[f.key] ? 'filled' : ''}"><span class="muted">${esc(f.label)}</span><div>${values[f.key] ? esc(values[f.key]) : '—'}</div></li>`
     ).join('');
@@ -398,7 +398,7 @@
     const label = {callback: 'Callback request saved', partial: 'Partial details saved'}[lead.lead_type] || 'Enquiry saved';
     $('leadResult').innerHTML =
       `<p>✅ ${label} (#${lead.id})</p>
-       <a class="btn wa" href="${esc(lead.wa_link)}" target="_blank" rel="noopener">Send to ${esc(E.config?.business_name || 'us')} on WhatsApp</a>`;
+       <a class="btn wa" href="${esc(lead.wa_link)}" target="_blank" rel="noopener">Send to ${esc(call.config?.business_name || 'us')} on WhatsApp</a>`;
     $('detailsPanel').open = true;  // show the result even if the panel was collapsed
   }
 
@@ -417,7 +417,7 @@
   $('fbSend').onclick = async () => {
     if (!rating) { $('fbStatus').textContent = 'Pick 👍 or 👎 first.'; return; }
     try {
-      await postJSON('/enquiry/feedback', {call_id: E.callId, rating, comment: $('fbComment').value});
+      await postJSON('/enquiry/feedback', {call_id: call.callId, rating, comment: $('fbComment').value});
       $('fbStatus').textContent = 'Thanks for the feedback!';
       setTimeout(() => $('feedback').classList.add('hidden'), 1500);
     } catch (err) { $('fbStatus').textContent = err.message; }
@@ -426,28 +426,28 @@
   // ----------------------------------------------------- hooks for index.html
   // The big button: start a call, or during a call interrupt / finish your answer.
   window.enquiryMicTap = () => {
-    if (!E.inCall) {
-      if (E.state !== 'connecting') startCall();
-    } else if (E.state === 'speaking') E.interruptRequested = true;
-    else if (E.state === 'listening') E.endTurnRequested = true;
+    if (!call.inCall) {
+      if (call.state !== 'connecting') startCall();
+    } else if (call.state === 'speaking') call.interruptRequested = true;
+    else if (call.state === 'listening') call.endTurnRequested = true;
   };
   // Typed answers: allowed during a call (also interrupts the agent).
   window.enquiryText = (text) => {
-    if (!E.inCall) { showError('Start a call first, then type your answers here.'); return; }
-    E.pendingText = text;
+    if (!call.inCall) { showError('Start a call first, then type your answers here.'); return; }
+    call.pendingText = text;
   };
-  window.enquiryInCall = () => E.inCall || E.state === 'connecting';
-  window.enquiryShow = () => setState(E.state);
+  window.enquiryInCall = () => call.inCall || call.state === 'connecting';
+  window.enquiryShow = () => setState(call.state);
   $('endCall').onclick = hangUp;
   // Tab closed or reloaded mid-call: sendBeacon still delivers while the page unloads,
   // so the admin page shows "user_hangup" instead of a call that never ended.
   window.addEventListener('pagehide', () => {
-    if (E.inCall) navigator.sendBeacon('/enquiry/end', new Blob([JSON.stringify({call_id: E.callId})], {type: 'application/json'}));
+    if (call.inCall) navigator.sendBeacon('/enquiry/end', new Blob([JSON.stringify({call_id: call.callId})], {type: 'application/json'}));
   });
 
   // Load the business name, field labels, hints and privacy note from the server's config file.
   api('/enquiry/config').then(config => {
-    E.config = config;
+    call.config = config;
     $('enquiryTab').textContent = config.business_name + ' Enquiry';
     $('leadTitle').textContent = config.business_name + ' enquiry';
     $('privacy').textContent = config.privacy_note || '';

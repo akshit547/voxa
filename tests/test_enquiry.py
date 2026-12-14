@@ -1,7 +1,7 @@
 """Conversation rules of the enquiry agent, tested with a scripted fake LLM.
 
 Run with: python -m unittest discover tests
-No API key or network needed: ai.stream_call is replaced by a script.
+No API key or network needed: ai.gemini_stream is replaced by a script.
 """
 
 import json
@@ -52,7 +52,7 @@ class FakeLLM:
 
 def use_llm(*calls):
     fake = FakeLLM(*calls)
-    ai.stream_call = fake
+    ai.gemini_stream = fake
     return fake
 
 

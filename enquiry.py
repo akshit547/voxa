@@ -471,7 +471,7 @@ def guard_sentence(call: dict, sentence: str) -> str:
 # each sentence is ready, then {"type": "done", ...} with the call's state.
 # ---------------------------------------------------------------------------
 
-def speak(text: str):
+def emit(text: str):
     for sentence in split_sentences(text):
         yield {"type": "sentence", "text": sentence}
     return text
@@ -510,17 +510,17 @@ def choose_reply(call, event, transcript, interrupted, stt_error, timing):
         return (yield from technical_problem(call, stt_error))
     if call["seq"] > MAX_TURNS or time.time() - call["started"] > MAX_CALL_SECONDS:
         call["ending"] = "too_long"   # cost cap: a partial lead is still saved if we have a phone
-        return (yield from speak(compose(call, "too_long", lang_of(call["last_reply"]))))
+        return (yield from emit(compose(call, "too_long", lang_of(call["last_reply"]))))
     if event == "silence":
         call["silences"] += 1
         if call["silences"] >= MAX_SILENCES:
             call["ending"] = "silence"
-            return (yield from speak(compose(call, "silence_end", lang_of(call["last_reply"]))))
-        return (yield from speak(compose(call, "still_there", lang_of(call["last_reply"]))))
+            return (yield from emit(compose(call, "silence_end", lang_of(call["last_reply"]))))
+        return (yield from emit(compose(call, "still_there", lang_of(call["last_reply"]))))
     call["silences"] = 0
     if is_unclear(transcript):
         action = register_unclear(call)
-        return (yield from speak(compose(call, action, lang_of(call["last_reply"]))))
+        return (yield from emit(compose(call, action, lang_of(call["last_reply"]))))
     if call["awaiting"] and is_clear_yes(transcript) and len(transcript.split()) <= 6:
         return (yield from confirmed(call, transcript))
     return (yield from llm_reply(call, transcript, interrupted, timing))
@@ -542,7 +542,7 @@ def confirmed(call: dict, transcript: str):
     # Keep the LLM's history complete, so it knows what happened in this turn.
     call["history"] += [types.Content(role="user", parts=[types.Part.from_text(text=transcript)]),
                         types.Content(role="model", parts=[types.Part.from_text(text=reply)])]
-    return (yield from speak(reply))
+    return (yield from emit(reply))
 
 
 def llm_reply(call, transcript, interrupted, timing):
@@ -562,7 +562,7 @@ def llm_reply(call, transcript, interrupted, timing):
     t0 = perf_counter()
     spoken, buffer, parts, calls = [], "", [], []
     try:
-        for chunk in ai.stream_call(history, system_prompt(call), TOOLS, ENQUIRY_MODEL, MAX_OUTPUT_TOKENS):
+        for chunk in ai.gemini_stream(history, system_prompt(call), TOOLS, ENQUIRY_MODEL, MAX_OUTPUT_TOKENS):
             timing.setdefault("llm_first_token_ms", int((perf_counter() - t0) * 1000))
             if chunk.usage_metadata and chunk.usage_metadata.thoughts_token_count is not None:
                 timing["thought_tokens"] = chunk.usage_metadata.thoughts_token_count  # hidden "thinking"
@@ -594,7 +594,7 @@ def llm_reply(call, transcript, interrupted, timing):
     if not calls:
         if model_text:
             return model_text
-        return (yield from speak(compose(call, "reask", lang)))
+        return (yield from emit(compose(call, "reask", lang)))
 
     results = [(c, run_enquiry_tool(call, c.name, dict(c.args or {}))) for c in calls]
     history.append(types.Content(role="user", parts=[
@@ -604,7 +604,7 @@ def llm_reply(call, transcript, interrupted, timing):
     # A model turn after the tool results keeps the history in Gemini's expected order.
     history.append(types.Content(role="model", parts=[types.Part.from_text(text=extra or model_text or "…")]))
     if extra:
-        yield from speak(extra)
+        yield from emit(extra)
     return " ".join(t for t in (model_text, extra) if t)
 
 
@@ -615,8 +615,8 @@ def technical_problem(call: dict, detail: str):
     yield {"type": "error", "message": str(detail)}
     if call["errors"] >= MAX_ERRORS:
         call["ending"] = "error"
-        return (yield from speak(compose(call, "tech_end", lang_of(call["last_reply"]))))
-    return (yield from speak(compose(call, "tech_issue", lang_of(call["last_reply"]))))
+        return (yield from emit(compose(call, "tech_end", lang_of(call["last_reply"]))))
+    return (yield from emit(compose(call, "tech_issue", lang_of(call["last_reply"]))))
 
 
 def finish(call: dict, reason: str):
@@ -802,7 +802,7 @@ class EndIn(BaseModel):
 
 
 @router.post("/end")
-def end_call(body: EndIn):
+def hang_up(body: EndIn):
     call = CALLS.get(body.call_id)
     if call and not call["done"]:
         finish(call, "user_hangup")  # saves a partial lead if we already have a phone number

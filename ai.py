@@ -106,7 +106,7 @@ def gemini_call(contents, system: str, tools=None):
         raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
 
 
-def stream_call(contents, system: str, tools=None, model: str | None = None, max_tokens: int | None = None):
+def gemini_stream(contents, system: str, tools=None, model: str | None = None, max_tokens: int | None = None):
     """Streaming Gemini call: yields response chunks as they arrive, so the
     first sentence can be spoken while the rest is still being written.
 

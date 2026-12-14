@@ -108,7 +108,7 @@ The business details, the fields to collect (with their questions in English and
 1. `speakReply()` speaks the reply **sentence by sentence while it is still streaming in**:
    - Each sentence goes through `speakInterruptible()`, which stops on a tap, typed text, or (desktop checkbox) the caller talking over it.
    - If nothing has arrived 1.5 s after the caller stopped (`ACK_AFTER_MS`), it says a short acknowledgement from the config (`pickAck()`).
-2. `listenTurn()` records and checks `micLevel()` every 50 ms. The turn ends after `E.endSilenceMs` of quiet: 800 ms normally, or 1400 ms when the server says a phone number is coming (`end_silence_ms`). It also ends after 9 s with no speech (`silence`), on a tap, or on typed text. It returns `eos`, the moment the end of speech was detected; every browser timing is measured from there.
+2. `listenTurn()` records and checks `micLevel()` every 50 ms. The turn ends after `call.endSilenceMs` of quiet: 800 ms normally, or 1400 ms when the server says a phone number is coming (`end_silence_ms`). It also ends after 9 s with no speech (`silence`), on a tap, or on typed text. It returns `eos`, the moment the end of speech was detected; every browser timing is measured from there.
 3. `sendTurn()` converts the audio with `toWav()`, posts it to `POST /enquiry/turn`, and **reads the response line by line** as it arrives (NDJSON). `handleEvent()` shows the transcript, adds each sentence to the reply, and keeps the final `done` event.
 4. Server `caller_turn()`:
    - `read_audio()` (size limit), then takes the call's lock, so only one turn runs at a time.
@@ -119,7 +119,7 @@ The business details, the fields to collect (with their questions in English and
    - `silence` → "are you still there?"; the 2nd silence ends the call
    - unclear transcript → `register_unclear()` + `compose()`: re-ask twice, then callback mode, then give up
    - otherwise → `llm_reply()`
-6. `llm_reply()` is **one streaming Gemini call** (`ai.stream_call()`):
+6. `llm_reply()` is **one streaming Gemini call** (`ai.gemini_stream()`):
    - The history is trimmed to the last `HISTORY_TURNS` caller turns (`trim_history()`), because the system prompt already lists what's collected.
    - Text is split into sentences as it streams (`pop_sentences()`). Each sentence passes `guard_sentence()`, which replaces invented money amounts, and is sent at once.
    - Tool calls are run with `run_enquiry_tool()`. A tool can ask the server to say one of its own exact lines (`"say"`).
@@ -140,7 +140,7 @@ The business details, the fields to collect (with their questions in English and
 
 **Saving a lead:** `save_lead_record()` builds the WhatsApp links (`whatsapp_links()`), saves the lead immediately (`storage.save_lead()`), and starts `send_webhook()` on its own thread.
 
-**Ending:** the call ends when `done` is true, on **End call** (`hangUp()`), or when the tab closes (`pagehide` → `sendBeacon`). `finishCall()` posts `/enquiry/end` (`end_call()` → `finish()`) and shows the feedback box (`/enquiry/feedback` → `storage.set_feedback()`).
+**Ending:** the call ends when `done` is true, on **End call** (`hangUp()`), or when the tab closes (`pagehide` → `sendBeacon`). `finishCall()` posts `/enquiry/end` (`hang_up()` → `finish()`) and shows the feedback box (`/enquiry/feedback` → `storage.set_feedback()`).
 
 **Latency measurement**
 - Server (`turn_events()`): `stt_ms`, `llm_first_token_ms`, `llm_done_ms`, `thought_tokens` (the model's hidden "thinking"), `server_ms`.
