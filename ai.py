@@ -15,8 +15,9 @@ from google.genai import types
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
 MAX_TOOL_ROUNDS = 5  # safety cap on the tool-calling loop
-# Recent Gemini models "think" before answering, which measured as most of the delay
-# in voice turns. Voice calls ask for minimal thinking; set GEMINI_THINKING="" to turn this off.
+# Some Gemini models "think" silently before answering, which adds delay. We record the
+# thinking tokens of every enquiry turn: gemini-3.5-flash-lite reported none (Dec 2026), so
+# this is off by default. For a model that does think, set GEMINI_THINKING=minimal.
 THINKING_LEVEL = os.getenv("GEMINI_THINKING", "")
 _thinking_supported = True  # set to False if the model rejects the setting
 

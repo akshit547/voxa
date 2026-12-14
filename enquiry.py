@@ -446,7 +446,8 @@ Collect, in order: {fields}.
 - Never state prices, discounts, delivery dates, stock or policies. If asked: "{c['out_of_scope']}" (in the caller's language).
 - Politely decline anything unrelated to {c['business_name']}.
 {mode}
-Collected: {json.dumps(display_fields(call), ensure_ascii=False)}. Still to ask: {fields_to_collect(call)}."""
+Collected: {json.dumps(display_fields(call), ensure_ascii=False)}. Still to ask: {fields_to_collect(call)}.
+Your next question must be about: {(fields_to_collect(call) or ['nothing: call read_back_summary'])[0]}."""
 
 
 def trim_history(history: list, keep: int):
@@ -708,7 +709,8 @@ def start_call(request: Request):
 
 STT_PROMPT = (
     "A customer is speaking to a trophy shop's phone assistant in Hindi, English or a mix (Hinglish). "
-    "Transcribe exactly what they said: Hindi in Devanagari, English in Latin script. "
+    "Transcribe exactly what they said, word for word. Do NOT translate: English words stay English "
+    "(Latin script), Hindi words stay Hindi (Devanagari). "
     "Write numbers they say as digits. If there is speech but it is unintelligible, output exactly [unclear]. "
     "If there is no speech at all, output nothing."
 )
