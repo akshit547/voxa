@@ -118,7 +118,7 @@ def dashboard():
     latency = storage.latency_summary()
     stage_names = {"stt_ms": "Speech-to-text", "llm_first_token_ms": "LLM first token", "llm_done_ms": "LLM complete",
                    "server_ms": "Server total", "first_sentence_ms": "End of speech → first sentence (browser)",
-                   "audio_start_ms": "End of speech → answer audio (browser)"}
+                   "audio_start_ms": "End of speech → answer audio (browser)", "thought_tokens": "Thinking tokens (count)"}
     latency_rows = "".join(f"<tr><td>{name}</td><td>{latency[k]['median']}</td><td>{latency[k]['p90']}</td><td>{latency[k]['n']}</td></tr>"
                            for k, name in stage_names.items() if k in latency)
 
@@ -152,7 +152,8 @@ def call_detail(call_id: str):
                  f"<td>{esc(t['text']) or '<span class=muted>(empty)</span>'}</td><td class='muted'>{esc(flags)}</td>"
                  f"<td class='muted'>{timing}</td></tr>")
     feedback = {"up": "👍", "down": "👎"}.get(c["feedback_rating"], "none")
-    cols = ("kind", "stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "prep_ms", "first_sentence_ms", "ack_ms", "audio_start_ms")
+    cols = ("kind", "stt_ms", "llm_first_token_ms", "llm_done_ms", "thought_tokens", "server_ms",
+            "prep_ms", "first_sentence_ms", "ack_ms", "audio_start_ms")
     latency_rows = "".join("<tr>" + f"<td>{t['seq']}</td>" + "".join(f"<td>{esc(t[k])}</td>" for k in cols) + "</tr>"
                            for t in storage.get_latency(call_id))
     body = f"""<p><a href="/admin">← all calls</a></p>
@@ -170,8 +171,8 @@ def call_detail(call_id: str):
 <h2>Latency per turn (ms)</h2>
 <p class="muted">Server: speech-to-text, LLM first token, LLM complete, server total. Browser, measured from the end of speech:
 request sent, first sentence received, "ji, ek second" played, answer audio started.</p>
-<table><tr><th>Turn</th><th>Kind</th><th>STT</th><th>LLM first</th><th>LLM done</th><th>Server</th><th>Sent</th>
-<th>First sentence</th><th>Ack</th><th>Audio</th></tr>{latency_rows or "<tr><td colspan=10 class='muted'>No timings.</td></tr>"}</table>
+<table><tr><th>Turn</th><th>Kind</th><th>STT</th><th>LLM first</th><th>LLM done</th><th>Thinking tokens</th><th>Server</th>
+<th>Sent</th><th>First sentence</th><th>Ack</th><th>Audio</th></tr>{latency_rows or "<tr><td colspan=11 class='muted'>No timings.</td></tr>"}</table>
 <h2>Transcript</h2>
 <table><tr><th>Time</th><th>Who</th><th>Text</th><th>Flags</th><th>Latency</th></tr>{rows}</table>"""
     return page(f"Call {call_id[:8]}", body)

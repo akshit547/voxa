@@ -15,6 +15,10 @@ from google.genai import types
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001")
 MAX_TOOL_ROUNDS = 5  # safety cap on the tool-calling loop
+# Recent Gemini models "think" before answering, which measured as most of the delay
+# in voice turns. Voice calls ask for minimal thinking; set GEMINI_THINKING="" to turn this off.
+THINKING_LEVEL = os.getenv("GEMINI_THINKING", "")
+_thinking_supported = True  # set to False if the model rejects the setting
 
 # ---------------------------------------------------------------------------
 # API client (created lazily so the server still starts without a key)
@@ -46,6 +50,23 @@ TRANSCRIBE_PROMPT = (
 )
 
 
+def thinking_config():
+    if not THINKING_LEVEL or not _thinking_supported:
+        return None
+    return types.ThinkingConfig(thinking_level=THINKING_LEVEL)
+
+
+def thinking_rejected(error: Exception) -> bool:
+    """The model doesn't accept our thinking setting: stop sending it (once, for this process)."""
+    global _thinking_supported
+    text = str(error).lower()
+    if _thinking_supported and THINKING_LEVEL and "400" in text and "think" in text:
+        _thinking_supported = False
+        print(f"[ai] model rejected thinking_level={THINKING_LEVEL!r}; continuing without it")
+        return True
+    return False
+
+
 def is_overloaded(error: Exception) -> bool:
     """Google's "503 high demand" is usually gone a moment later, so it is worth one retry.
     Quota errors (429) are not retried: retrying only burns more quota."""
@@ -59,16 +80,19 @@ def transcribe_audio(audio: bytes, prompt: str = TRANSCRIBE_PROMPT) -> str:
     The browser converts every recording to WAV first, because WAV is a format
     Gemini always accepts (Chrome's native WebM is not guaranteed to be).
     """
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
         try:
             response = gemini_client().models.generate_content(
                 model=GEMINI_MODEL,
                 contents=[types.Part.from_bytes(data=audio, mime_type="audio/wav"), prompt],
+                config=types.GenerateContentConfig(thinking_config=thinking_config()),
             )
             return (response.text or "").strip()
         except HTTPException:
             raise
         except Exception as e:
+            if thinking_rejected(e):
+                continue
             if attempt == 1 and is_overloaded(e):
                 time.sleep(0.4)
                 continue
@@ -113,13 +137,14 @@ def stream_call(contents, system: str, tools=None, model: str | None = None, max
     Retries once on "503 high demand", but only before anything arrived, so a
     sentence is never sent twice.
     """
-    config = types.GenerateContentConfig(
-        system_instruction=system,
-        tools=tools,
-        max_output_tokens=max_tokens,
-        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-    )
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            tools=tools,
+            max_output_tokens=max_tokens,
+            thinking_config=thinking_config(),
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        )
         try:
             stream = gemini_client().models.generate_content_stream(
                 model=model or GEMINI_MODEL, contents=contents, config=config)
@@ -128,6 +153,8 @@ def stream_call(contents, system: str, tools=None, model: str | None = None, max
         except HTTPException:
             raise
         except Exception as e:
+            if thinking_rejected(e):
+                continue
             if attempt == 1 and is_overloaded(e):
                 time.sleep(0.4)
                 continue

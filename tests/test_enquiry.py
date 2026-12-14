@@ -193,6 +193,16 @@ class Trust(unittest.TestCase):
         self.assertLessEqual(len(caller_turns), enquiry.HISTORY_TURNS)
 
 
+class ThinkingFallback(unittest.TestCase):
+    def test_rejected_thinking_setting_is_dropped_once(self):
+        ai._thinking_supported = True
+        self.assertFalse(ai.thinking_rejected(Exception("503 UNAVAILABLE")))
+        self.assertTrue(ai.thinking_rejected(Exception("400 INVALID_ARGUMENT: thinking_level is not supported")))
+        self.assertIsNone(ai.thinking_config())
+        self.assertFalse(ai.thinking_rejected(Exception("400 thinking")))  # only once
+        ai._thinking_supported = True
+
+
 class Robustness(unittest.TestCase):
     def test_unclear_reasks_twice_then_callback_then_gives_up(self):
         call = make_call()
@@ -237,6 +247,10 @@ class Robustness(unittest.TestCase):
         self.assertEqual(storage.get_call(call["id"])["error_count"], 3)
 
     def test_language_detection(self):
+        self.assertEqual(enquiry.caller_lang("engraving mein Best Employee 2026 likhna hai"), "hi")
+        self.assertEqual(enquiry.caller_lang("budget kuch 800 per piece", current="hi"), "hi")
+        self.assertEqual(enquiry.caller_lang("25 pieces", current="en"), "en")
+        self.assertEqual(enquiry.caller_lang("25 pieces", current="hi"), "hi")
         self.assertEqual(enquiry.caller_lang("mujhe 20 trophies chahiye"), "hi")
         self.assertEqual(enquiry.caller_lang("मुझे मेडल चाहिए"), "hi")
         self.assertEqual(enquiry.caller_lang("I need 20 trophies"), "en")

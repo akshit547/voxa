@@ -107,7 +107,12 @@ CANNED = {
 # Common Hindi words written in Roman letters ("mujhe 20 trophies chahiye") = Hinglish.
 HINGLISH_WORDS = {"hai", "hain", "mujhe", "mera", "meri", "mere", "chahiye", "haan", "han", "nahi", "nahin",
                   "ji", "ke", "liye", "ka", "ki", "kya", "aur", "bhi", "hoon", "hu", "kuch", "sab", "theek",
-                  "sahi", "bilkul", "karna", "karo", "dena", "tak", "wala", "wali", "tareekh", "abhi", "kitne"}
+                  "sahi", "bilkul", "karna", "karo", "dena", "tak", "wala", "wali", "tareekh", "abhi", "kitne",
+                  "mein", "main", "likhna", "likhwana", "bol", "raha", "rahi", "hum", "humein", "aap", "apna",
+                  "naam", "number", "agle", "hafte", "tha", "thi", "lekin", "par", "toh", "to", "chahte", "chahti"}
+ENGLISH_WORDS = {"the", "is", "my", "i", "need", "want", "it", "for", "a", "an", "and", "we", "our", "you",
+                 "please", "yes", "no", "what", "how", "this", "that", "of", "on", "by", "with", "would", "like",
+                 "have", "do", "can", "am", "are", "will", "around", "about", "each", "everything", "correct"}
 
 
 def lang_of(text: str) -> str:
@@ -115,10 +120,17 @@ def lang_of(text: str) -> str:
     return "hi" if re.search(r"[ऀ-ॿ]", text or "") else "en"
 
 
-def caller_lang(text: str) -> str:
-    """The caller's language: Devanagari or Hinglish -> 'hi', otherwise 'en'."""
-    words = set(re.findall(r"[a-z]+", (text or "").lower()))
-    return "hi" if lang_of(text) == "hi" or len(words & HINGLISH_WORDS) >= 2 else "en"
+def caller_lang(text: str, current: str = "en") -> str:
+    """The caller's language: Devanagari -> 'hi'; Roman text -> whichever of Hinglish/English
+    words it has more of. Unclear (e.g. "budget 800 per piece") -> stay in the current language."""
+    if lang_of(text) == "hi":
+        return "hi"
+    words = re.findall(r"[a-z]+", (text or "").lower())
+    hindi = sum(w in HINGLISH_WORDS for w in words)
+    english = sum(w in ENGLISH_WORDS for w in words)
+    if hindi == english:
+        return current
+    return "hi" if hindi > english else "en"
 
 
 def canned(call: dict, key: str, lang: str | None = None) -> str:
@@ -486,6 +498,7 @@ def turn_events(call: dict, event: str, transcript: str = "", interrupted: bool 
     storage.save_latency(call["id"], call["seq"], timing)
     print(f"[latency] call {call['id'][:8]} turn {call['seq']} ({timing['kind']}): stt {timing.get('stt_ms')} | "
           f"llm first token {timing.get('llm_first_token_ms')} | llm done {timing.get('llm_done_ms')} | "
+          f"thinking tokens {timing.get('thought_tokens')} | "
           f"server total {timing['server_ms']} ms")
     yield done_event(call, reply, timing)
 
@@ -529,6 +542,8 @@ def llm_reply(call, transcript, interrupted, timing):
     try:
         for chunk in ai.stream_call(history, system_prompt(call), TOOLS, ENQUIRY_MODEL, MAX_OUTPUT_TOKENS):
             timing.setdefault("llm_first_token_ms", int((perf_counter() - t0) * 1000))
+            if chunk.usage_metadata and chunk.usage_metadata.thoughts_token_count is not None:
+                timing["thought_tokens"] = chunk.usage_metadata.thoughts_token_count  # hidden "thinking"
             content = chunk.candidates[0].content if chunk.candidates else None
             for part in (content.parts if content and content.parts else []):
                 parts.append(part)  # keep every part as received (they can carry "thought signatures")
@@ -553,7 +568,7 @@ def llm_reply(call, transcript, interrupted, timing):
     history.append(types.Content(role="model", parts=parts or [types.Part.from_text(text="…")]))
 
     model_text = " ".join(spoken)
-    lang = lang_of(model_text) if model_text else caller_lang(transcript)
+    lang = lang_of(model_text) if model_text else caller_lang(transcript, current=lang_of(call["last_reply"]))
     if not calls:
         if model_text:
             return model_text

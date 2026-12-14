@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS latency (
     first_sentence_ms INTEGER,   -- browser: end of speech -> first sentence received
     ack_ms INTEGER,           -- browser: end of speech -> "ji, ek second" played (if it was)
     audio_start_ms INTEGER,   -- browser: end of speech -> the answer starts playing
+    thought_tokens INTEGER,   -- hidden "thinking" tokens the LLM used before answering
     PRIMARY KEY (call_id, seq)
 );
 """
@@ -94,6 +95,10 @@ def init():
         os.makedirs(folder, exist_ok=True)
     with db() as conn:
         conn.executescript(SCHEMA)
+        try:  # databases created before thought_tokens existed
+            conn.execute("ALTER TABLE latency ADD COLUMN thought_tokens INTEGER")
+        except sqlite3.OperationalError:
+            pass  # column already there
 
 
 def ping() -> bool:
@@ -163,7 +168,7 @@ def log_turn(call_id, role, text, event=None, interrupted=False, stt_ms=None, ll
     print(f"[call {call_id[:8]}] {role}: {text}")  # also visible in Render's log stream
 
 
-LATENCY_SERVER = ("kind", "stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms")
+LATENCY_SERVER = ("kind", "stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "thought_tokens")
 LATENCY_CLIENT = ("prep_ms", "first_sentence_ms", "ack_ms", "audio_start_ms")
 
 
@@ -258,7 +263,8 @@ def latency_summary() -> dict:
     with db() as conn:
         rows = conn.execute("SELECT * FROM latency WHERE kind = 'llm'").fetchall()
     summary = {}
-    for col in ("stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "first_sentence_ms", "audio_start_ms"):
+    for col in ("stt_ms", "llm_first_token_ms", "llm_done_ms", "server_ms", "first_sentence_ms", "audio_start_ms",
+                "thought_tokens"):
         values = sorted(r[col] for r in rows if r[col] is not None)
         if values:
             summary[col] = {"median": int(statistics.median(values)),
