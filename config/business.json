@@ -1,0 +1,21 @@
+{
+  "business_name": "Delta Trophies",
+  "business_description": "a manufacturer of trophies, medals, mementos, shields and plaques",
+  "agent_name": "Asha",
+  "whatsapp_number": "",
+  "greeting": "नमस्ते! {business_name} में आपका स्वागत है। मैं {agent_name} हूँ, आप हिंदी या English में बात कर सकते हैं। सबसे पहले, आपका नाम क्या है?",
+  "out_of_scope": "Prices, discounts, delivery dates and policies will be confirmed by our team when they call you back.",
+  "fields": [
+    {"key": "name", "label": "Name", "required": true},
+    {"key": "phone", "label": "Phone", "type": "phone", "required": true},
+    {"key": "product", "label": "Product type", "required": true,
+     "hint": "e.g. trophy, medal, memento, shield, plaque, cup"},
+    {"key": "quantity", "label": "Quantity", "type": "integer", "required": true},
+    {"key": "deadline", "label": "Event / deadline", "required": true,
+     "hint": "the event name and/or the date they need it by"},
+    {"key": "engraving", "label": "Engraving / custom text", "required": false,
+     "hint": "text, logo or names to engrave; the caller may not know yet"},
+    {"key": "budget", "label": "Budget", "required": false,
+     "hint": "approximate budget per piece or total; the caller may not know"}
+  ]
+}
