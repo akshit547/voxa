@@ -198,5 +198,30 @@ class Http(unittest.TestCase):
         self.assertTrue(all(c == 200 for c in codes[:-1]))
 
 
+class Admin(unittest.TestCase):
+    def setUp(self):
+        guards._hits.clear()
+        self.client = TestClient(app)
+        os.environ["ADMIN_PASSWORD"] = "secret"
+
+    def test_password_required(self):
+        self.assertEqual(self.client.get("/admin").status_code, 401)
+        self.assertEqual(self.client.get("/admin", auth=("admin", "wrong")).status_code, 401)
+        os.environ["ADMIN_PASSWORD"] = ""
+        self.assertEqual(self.client.get("/admin", auth=("admin", "")).status_code, 503)
+
+    def test_mark_failed_with_note_and_escaping(self):
+        call = make_call()
+        storage.log_turn(call["id"], "caller", "<script>alert(1)</script>")
+        auth = ("admin", "secret")
+        r = self.client.post(f"/admin/calls/{call['id']}/review", data={"status": "failed", "note": "misheard phone"},
+                             auth=auth, follow_redirects=False)
+        self.assertEqual(r.status_code, 303)
+        detail = self.client.get(f"/admin/calls/{call['id']}", auth=auth).text
+        self.assertIn("misheard phone", detail)
+        self.assertNotIn("<script>alert(1)", detail)  # transcripts are escaped
+        self.assertIn("FAILED", self.client.get("/admin", auth=auth).text)
+
+
 if __name__ == "__main__":
     unittest.main()

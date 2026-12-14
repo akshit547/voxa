@@ -319,6 +319,11 @@
   window.enquiryInCall = () => E.inCall || E.state === 'connecting';
   window.enquiryShow = () => setState(E.state);
   $('endCall').onclick = hangUp;
+  // Tab closed or reloaded mid-call: sendBeacon still delivers while the page unloads,
+  // so the admin page shows "user_hangup" instead of a call that never ended.
+  window.addEventListener('pagehide', () => {
+    if (E.inCall) navigator.sendBeacon('/enquiry/end', new Blob([JSON.stringify({call_id: E.callId})], {type: 'application/json'}));
+  });
 
   // Load the business name and field labels from the server's config file.
   api('/enquiry/config').then(config => {

@@ -14,6 +14,7 @@ Endpoints:
   POST /meeting/ask     question -> top-3 chunks -> grounded answer
   GET  /health          liveness check (also used by the page to detect a cold start)
   /enquiry/*            the business enquiry voice agent (see enquiry.py)
+  /admin                password-protected list of calls and leads (see admin.py)
 """
 
 import os
@@ -33,6 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from google.genai import types
 from pydantic import BaseModel
 
+import admin
 import enquiry
 import storage
 from ai import embed, gemini_call, run_tool_loop, text_of, transcribe_audio
@@ -44,6 +46,7 @@ TOP_K = 3
 app = FastAPI(title="Voxa")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(enquiry.router)
+app.include_router(admin.router)
 storage.init()  # create the SQLite tables if they don't exist yet
 
 # Every route that calls Gemini is rate limited per IP (see guards.py).
