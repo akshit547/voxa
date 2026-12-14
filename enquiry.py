@@ -133,10 +133,6 @@ def caller_lang(text: str, current: str = "en") -> str:
     return "hi" if hindi > english else "en"
 
 
-def canned(call: dict, key: str, lang: str | None = None) -> str:
-    return CANNED[key][lang or lang_of(call["last_reply"])]
-
-
 def last_question(text: str) -> str:
     """The last question in the agent's previous reply, to repeat it after a re-ask."""
     sentences = split_sentences(text)
@@ -282,8 +278,8 @@ def compose(call: dict, key: str, lang: str) -> str:
         return compose(call, f"ask:{missing[0]}" if missing else "summary", lang)
     if key.startswith("ask:"):
         return FIELDS[key[4:]].get(f"ask_{lang}") or FIELDS[key[4:]]["ask_en"]
-    if key == "reask":
-        return f"{CANNED['reask'][lang]} {last_question(call['last_reply'])}"
+    if key in ("reask", "still_there", "tech_issue"):  # apology + repeat the question we were waiting on
+        return f"{CANNED[key][lang]} {last_question(call['last_reply'])}"
     return CANNED[key][lang]
 
 
@@ -514,13 +510,13 @@ def choose_reply(call, event, transcript, interrupted, stt_error, timing):
         return (yield from technical_problem(call, stt_error))
     if call["seq"] > MAX_TURNS or time.time() - call["started"] > MAX_CALL_SECONDS:
         call["ending"] = "too_long"   # cost cap: a partial lead is still saved if we have a phone
-        return (yield from speak(canned(call, "too_long")))
+        return (yield from speak(compose(call, "too_long", lang_of(call["last_reply"]))))
     if event == "silence":
         call["silences"] += 1
         if call["silences"] >= MAX_SILENCES:
             call["ending"] = "silence"
-            return (yield from speak(canned(call, "silence_end")))
-        return (yield from speak(f"{canned(call, 'still_there')} {last_question(call['last_reply'])}"))
+            return (yield from speak(compose(call, "silence_end", lang_of(call["last_reply"]))))
+        return (yield from speak(compose(call, "still_there", lang_of(call["last_reply"]))))
     call["silences"] = 0
     if is_unclear(transcript):
         action = register_unclear(call)
@@ -619,8 +615,8 @@ def technical_problem(call: dict, detail: str):
     yield {"type": "error", "message": str(detail)}
     if call["errors"] >= MAX_ERRORS:
         call["ending"] = "error"
-        return (yield from speak(canned(call, "tech_end")))
-    return (yield from speak(f"{canned(call, 'tech_issue')} {last_question(call['last_reply'])}"))
+        return (yield from speak(compose(call, "tech_end", lang_of(call["last_reply"]))))
+    return (yield from speak(compose(call, "tech_issue", lang_of(call["last_reply"]))))
 
 
 def finish(call: dict, reason: str):
