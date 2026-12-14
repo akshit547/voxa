@@ -204,17 +204,6 @@ class Trust(unittest.TestCase):
         self.assertLessEqual(len(caller_turns), enquiry.HISTORY_TURNS)
 
 
-class ThinkingFallback(unittest.TestCase):
-    def test_rejected_thinking_setting_is_dropped_once(self):
-        saved, ai.THINKING_LEVEL, ai._thinking_supported = ai.THINKING_LEVEL, "minimal", True
-        self.addCleanup(setattr, ai, "THINKING_LEVEL", saved)
-        self.assertFalse(ai.thinking_rejected(Exception("503 UNAVAILABLE")))
-        self.assertTrue(ai.thinking_rejected(Exception("400 INVALID_ARGUMENT: thinking_level is not supported")))
-        self.assertIsNone(ai.thinking_config())
-        self.assertFalse(ai.thinking_rejected(Exception("400 thinking")))  # only once
-        ai._thinking_supported = True
-
-
 class Robustness(unittest.TestCase):
     def test_unclear_reasks_twice_then_callback_then_gives_up(self):
         call = make_call()

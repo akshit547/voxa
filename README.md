@@ -132,7 +132,6 @@ Copy [`.env.example`](.env.example) to `.env`. `.env` is git-ignored, and keys a
 | `DB_PATH` | `data/voxa.db` | SQLite file |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model for speech-to-text and the experimental modes |
 | `ENQUIRY_MODEL` | same as `GEMINI_MODEL` | Model for the enquiry agent (can be a faster one) |
-| `GEMINI_THINKING` | (off) | `minimal`/`low`… for models that "think" before answering (see the latency section) |
 | `ENQUIRY_HISTORY_TURNS` | `6` | Caller turns of history sent to the LLM |
 | `CALL_MAX_TURNS` / `CALL_MAX_MINUTES` | `30` / `10` | Caps per call (cost control) |
 | `RATE_LIMIT_PER_MIN` | `60` | Requests per IP per minute on routes that use Gemini |
