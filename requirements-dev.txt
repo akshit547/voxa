@@ -1,2 +1,3 @@
-# Only for tests and scripts/run_conversations.py (not needed to run the app)
+# Only for tests, scripts/run_conversations.py and formatting (not needed to run the app)
 httpx>=0.27
+ruff>=0.6

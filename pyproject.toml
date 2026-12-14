@@ -1,0 +1,17 @@
+# Tool settings only (this is not a package). Format and lint with:  ruff format . && ruff check .
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP", "SIM"]
+ignore = [
+    "E501",    # long lines are prompt text and HTML, which read better unwrapped
+    "B008",    # File()/Form() in arguments is FastAPI's documented style
+    "SIM118",  # sqlite3.Row iterates over values, so `in row.keys()` is needed
+]
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["E402"]   # imports come after load_dotenv() on purpose
+"tests/*" = ["E402"]   # environment variables are set before importing the app
+"scripts/*" = ["E402"]  # the repo root is added to sys.path before importing

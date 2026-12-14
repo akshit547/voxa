@@ -35,6 +35,7 @@ def make_client(url: str | None):
     from dotenv import load_dotenv
     load_dotenv()
     from fastapi.testclient import TestClient
+
     from main import app
     return TestClient(app, headers=UA)
 
