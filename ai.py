@@ -72,7 +72,7 @@ def transcribe_audio(audio: bytes, prompt: str = TRANSCRIBE_PROMPT) -> str:
             if attempt == 1 and is_overloaded(e):
                 time.sleep(0.4)
                 continue
-            raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}")
+            raise HTTPException(502, f"Speech-to-text (Gemini) failed: {e}") from e
 
 
 def embed(texts: list[str]) -> np.ndarray:
@@ -85,7 +85,7 @@ def embed(texts: list[str]) -> np.ndarray:
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(502, f"Embedding request (Gemini) failed: {e}")
+        raise HTTPException(502, f"Embedding request (Gemini) failed: {e}") from e
     vectors = np.array([e.values for e in result.embeddings], dtype=np.float32)
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
@@ -102,7 +102,7 @@ def gemini_call(contents, system: str, tools=None):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
+        raise HTTPException(502, f"LLM (Gemini) request failed: {e}") from e
 
 
 def gemini_stream(contents, system: str, tools=None, model: str | None = None, max_tokens: int | None = None):
@@ -130,14 +130,14 @@ def gemini_stream(contents, system: str, tools=None, model: str | None = None, m
             if attempt == 1 and is_overloaded(e):
                 time.sleep(0.4)
                 continue
-            raise HTTPException(502, f"LLM (Gemini) request failed: {e}")
+            raise HTTPException(502, f"LLM (Gemini) request failed: {e}") from e
     if first is None:
         return
     yield first
     try:
         yield from stream
     except Exception as e:
-        raise HTTPException(502, f"LLM (Gemini) stream failed: {e}")
+        raise HTTPException(502, f"LLM (Gemini) stream failed: {e}") from e
 
 
 def text_of(response) -> str:

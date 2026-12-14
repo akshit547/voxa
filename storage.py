@@ -11,6 +11,7 @@ the reply is sent first and the database catches up a few milliseconds later.
 Logging must never break a live call, so those writes swallow their own errors.
 """
 
+import contextlib
 import functools
 import json
 import os
@@ -94,10 +95,8 @@ def init():
         os.makedirs(folder, exist_ok=True)
     with db() as conn:
         conn.executescript(SCHEMA)
-        try:  # databases created before thought_tokens existed
+        with contextlib.suppress(sqlite3.OperationalError):  # databases created before thought_tokens existed
             conn.execute("ALTER TABLE latency ADD COLUMN thought_tokens INTEGER")
-        except sqlite3.OperationalError:
-            pass  # column already there
 
 
 def ping() -> bool:

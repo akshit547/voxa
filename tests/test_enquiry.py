@@ -11,7 +11,7 @@ import unittest
 import urllib.parse
 
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")  # before importing storage
-os.environ["GEMINI_API_KEY"] = "test"
+os.environ["GEMINI_API_KEY"] = "fake-key-for-tests"
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -317,7 +317,7 @@ class Http(unittest.TestCase):
 
     def test_config_has_no_secrets(self):
         text = self.client.get("/enquiry/config").text
-        self.assertNotIn("test", text.lower().replace("starter", ""))  # GEMINI_API_KEY is "test" in these tests
+        self.assertNotIn(os.environ["GEMINI_API_KEY"], text)
         self.assertIn("privacy_note", text)
 
 

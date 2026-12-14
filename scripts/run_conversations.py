@@ -42,7 +42,10 @@ def make_client(url: str | None):
 def run_turn(client, call_id: str, text: str) -> dict:
     """Send one caller line. Works with the streaming (NDJSON) and the older JSON response."""
     started = perf_counter()
-    since = lambda: int((perf_counter() - started) * 1000)
+
+    def since():
+        return int((perf_counter() - started) * 1000)
+
     first_sentence_ms, sentences, final = None, [], {}
     with client.stream("POST", "/enquiry/turn", data={"call_id": call_id, "event": "text", "text": text}) as r:
         if r.status_code != 200:
