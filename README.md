@@ -147,7 +147,7 @@ Copy [`.env.example`](.env.example) to `.env`. `.env` is git-ignored, and keys a
 - **Server** (`[latency]` log lines on Render, and the `latency` table): speech-to-text, LLM first token, LLM complete, thinking tokens, server total.
 - **Browser** (sent back to the server), all from the moment the end of speech is detected: request sent, first sentence received, "ji, ek second…" played, answer audio started.
 
-`/admin` shows medians and 90th percentiles, and every call page shows its turns. `scripts/run_conversations.py` measures the text path from outside. All numbers below are from the **live Render deployment on the Gemini free tier (`gemini-3.5-flash-lite`), 14 Dec 2026**, measured from a US-based machine (~70 ms network to Render). Raw data is in `tests/baseline_live_2026-12-14.json` and `tests/after_live_2026-12-14.json`.
+`/admin` shows medians and 90th percentiles, and every call page shows its turns. `scripts/run_conversations.py` measures the text path from outside. All numbers below are from the **live Render deployment on the Gemini free tier (`gemini-3.5-flash-lite`), 14 Dec 2026**, measured from a US-based machine (~70 ms network to Render). Raw data is in `measurements/before_2026-12-14.json` and `measurements/after_2026-12-14.json`.
 
 **Before** (what the measurement found):
 - The **end-of-speech wait** was 1300 ms of guaranteed dead time.
